@@ -199,10 +199,8 @@ def install(usr, text, fonts='original'):
     gen_ptbr_hdfont.py, then given the accents at that size). Both start from the disc's own fonts; a font mod
     installed in this copy is set aside while the translation is installed."""
     check_title(usr)
-    if read_manifest(usr):
-        print('a previous install was found: restoring the originals first')
-        if not uninstall(usr):
-            raise SystemExit('error: could not restore the originals; fix that first (or use uninstall --force)')
+    # everything is built first, from the originals (the backup when we are installed); the install already in
+    # place is only undone right before writing, so a failure on the way leaves the game exactly as it was
     dcx = load('dcx_tool')
     fmg = load('fmg_tool')
     with tempfile.TemporaryDirectory(prefix='ptbr_') as tmp:
@@ -215,6 +213,12 @@ def install(usr, text, fonts='original'):
                                 os.path.join(base, 'font', LANG)],
                                stdin=subprocess.DEVNULL, capture_output=True, text=True)
             if r.returncode:
+                if 'expected the game size' in r.stdout + r.stderr:
+                    raise SystemExit('As fontes desta cópia do jogo já foram trocadas por outra tradução ou mod '
+                                     '(não são as do disco), e as Fontes HD precisam das fontes originais. Use as '
+                                     'Fontes originais, ou extraia o jogo limpo de novo para usar as HD. A tradução '
+                                     'que já estava instalada continua como estava.\n(' +
+                                     (r.stdout + r.stderr).strip().splitlines()[-1] + ')')
                 raise SystemExit('error: HD font generation failed:\n' + r.stdout + r.stderr)
             if fonts == 'novas':
                 print('   new fonts: letters and accents redrawn from a free font (TeX Gyre Schola; bold for dialogue)', flush=True)
@@ -282,6 +286,10 @@ def install(usr, text, fonts='original'):
             raise SystemExit('error: HUD layout step failed:' + chr(10) + r.stdout + r.stderr)
         print(r.stdout.rstrip(), flush=True)
         step('writing')
+        if read_manifest(usr):
+            print('a previous install was found: restoring the originals first')
+            if not uninstall(usr):
+                raise SystemExit('error: could not restore the originals; fix that first (or use uninstall --force)')
         print('4/4 writing (originals are saved in %s first)' % BACKUP)
         files = {}
         newdcx = {}

@@ -271,29 +271,33 @@ def main():
     if game_running():
         fail('feche o Soulbrandt e rode de novo.')
     if a.cmd == 'instalar':
-        if on and source and os.path.isdir(source):
-            # a reinstall copies again from the game as it is now (say, freshly extracted without another
-            # translation): the copies in our folder were made at the first install and may hold old files
-            set_ready_game(data, source)
-            remove_overlay(ov)
-            game, on = source, False
-        if not on:
-            if os.path.isdir(ov):
-                remove_overlay(ov)       # left from before a Soulbrandt update rebuilt the game: start fresh
+        text = os.path.join(HERE, '..', 'text')
+        src = source if on else game
+        if src and os.path.isdir(src):
+            # a fresh folder every time, copied from the game as it is now (say, freshly extracted without another
+            # translation), built beside the current one and swapped in only once the translation is in it: if
+            # anything fails, the install already in place (or the plain game) stays exactly as it was
+            new = ov + '.new'
+            if os.path.isdir(new):
+                remove_overlay(new)
             pack.step('folder')
             print('Preparando uma pasta propria para a traducao (a pasta original do jogo nao e alterada)...')
-            build_overlay(game, ov)
-            set_ready_game(data, ov)
-        try:
-            usr = pack.find_usrdir(ov)
-            pack.install(usr, os.path.join(HERE, '..', 'text'), a.fontes or ask_fonts(pack, usr))
-            pack.step('subs')
-            install_subs(program, ov)
-        except BaseException:
-            if not on:                   # undo: the game goes back to the folder it used before
-                set_ready_game(data, game)
+            build_overlay(src, new)
+            try:
+                usr = pack.find_usrdir(new)
+                pack.install(usr, text, a.fontes or ask_fonts(pack, usr))
+            except BaseException:
+                remove_overlay(new)
+                raise
+            if os.path.isdir(ov):
                 remove_overlay(ov)
-            raise
+            os.rename(new, ov)
+            set_ready_game(data, ov)
+        else:                            # the game we were copied from is gone: work in our folder as it is
+            usr = pack.find_usrdir(ov)
+            pack.install(usr, text, a.fontes or ask_fonts(pack, usr))
+        pack.step('subs')
+        install_subs(program, ov)
         clear_cache(data)
         print('\nPronto! Abra o Soulbrandt normalmente.')
     else:

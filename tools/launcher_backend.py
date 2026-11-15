@@ -249,8 +249,38 @@ def cmd_state(a):
     print(json.dumps(out, ensure_ascii=False))
 
 
+def soulbrandt_game_usrdirs():
+    """USRDIRs of the game the Soulbrandt next to this pack reads (its ready.txt folder, and the source our own folder
+    was copied from). The RPCS3 route writes in its game folder, so it must never be pointed at these."""
+    out = set()
+    prog = find_program()
+    if not prog:
+        return out
+    try:
+        data = sb.find_data(prog)
+        if not sb.has_ready(data):
+            return out
+        game = sb.find_game(data)
+    except SystemExit:
+        return out
+    for g in (game, sb.overlay_source(sb.overlay_of(data))):
+        u = usrdir_of(g) if g else None
+        if u:
+            out.add(os.path.normcase(os.path.realpath(u)))
+    return out
+
+
+def check_not_soulbrandt_game(folder):
+    u = usrdir_of(folder)
+    if u and os.path.normcase(os.path.realpath(u)) in soulbrandt_game_usrdirs():
+        raise Fail('soulbrandt_folder', 'Esta é a pasta do jogo que o Soulbrandt usa. Para jogar no Soulbrandt, '
+                                        'clique em "Mudar" e escolha o Soulbrandt: a tradução fica numa pasta '
+                                        'própria e esta pasta não é alterada.')
+
+
 def cmd_validate(a):
     usr = check_game(a.game)
+    check_not_soulbrandt_game(a.game)
     emit(step='done', usrdir=usr, **installed_info(usr), **game_info(a.game))
 
 
@@ -292,14 +322,22 @@ def soulbrandt_args(cmd, fonts=None):
     return argv
 
 
+def log(line):
+    """A line for the player's log only (stderr is the log file; stdout carries the launcher's JSON)."""
+    sys.__stderr__.write(line + '\n')
+    sys.__stderr__.flush()
+
+
 def cmd_install(a):
-    print('Pacote:     v%s (build %s)' % (pack.VERSION, local_build().get('build', '?')), flush=True)
+    log('Pacote:     v%s (build %s), fontes: %s, destino: %s' % (pack.VERSION, local_build().get('build', '?'),
+                                                               a.fonts, a.target))
     emit(step='prepare', target=a.target, fonts=a.fonts)
     if a.target == 'soulbrandt':
         sys.argv = soulbrandt_args('instalar', a.fonts)
         run_quiet(sb.main)
     else:
         usr = check_game(a.game)
+        check_not_soulbrandt_game(a.game)
         run_quiet(pack.install, usr, TEXT, a.fonts)
     emit(step='done', target=a.target, fonts=a.fonts)
 
@@ -512,12 +550,14 @@ def main():
         {'state': cmd_state, 'validate': cmd_validate, 'install': cmd_install, 'uninstall': cmd_uninstall,
          'art': cmd_art, 'check-update': cmd_check_update, 'update': cmd_update}[a.cmd](a)
     except Fail as f:
+        log('ERRO (%s): %s' % (f.code, f.message))
         emit(step='error', code=f.code, message=f.message)
         sys.exit(2)
     except SystemExit as x:
         if x.code in (0, None):
             raise
         msg = str(x.code).strip()
+        log('ERRO: ' + msg)
         emit(step='error', code='failed', message=msg.replace('Nao deu certo: ', ''))
         sys.exit(1)
     except Exception as x:          # noqa: BLE001  (shown to the player in plain words, details in the log)

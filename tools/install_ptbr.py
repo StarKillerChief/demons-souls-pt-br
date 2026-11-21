@@ -194,7 +194,7 @@ def decode_to_plain(usr, work, fonts='original'):
         open(out, 'wb').write(data)
 
 
-def install(usr, text, fonts='original'):
+def install(usr, text, fonts='original', mod_out=None):
     """fonts: 'original' (the game's own fonts) or 'hd' (the same fonts made 4x sharper on this PC by
     gen_ptbr_hdfont.py, then given the accents at that size). Both start from the disc's own fonts; a font mod
     installed in this copy is set aside while the translation is installed."""
@@ -286,6 +286,9 @@ def install(usr, text, fonts='original'):
             raise SystemExit('error: HUD layout step failed:' + chr(10) + r.stdout + r.stderr)
         print(r.stdout.rstrip(), flush=True)
         step('writing')
+        if mod_out:
+            write_mod(out, mod_out, fonts, dcx)
+            return
         if read_manifest(usr):
             print('a previous install was found: restoring the originals first')
             if not uninstall(usr):
@@ -321,18 +324,58 @@ def install(usr, text, fonts='original'):
     print('done. To undo: install_ptbr.py uninstall --game <same folder>')
 
 
+def write_mod(out, mod_out, fonts, dcx):
+    """The mod edition (Soulbrandt 0.2.0 mods folder, its docs/143 section 2a): the built files go into a mod folder,
+    laid out as below USRDIR, and nothing in the game folder is touched. The folder is made beside the target and
+    swapped in only when complete, so an older copy of the mod stays as it was if anything fails. Only the game's own
+    folders (font, msg, menu) and a note go in it: any other file beside them would make Soulbrandt count the mod as
+    a gameplay mod and play offline."""
+    mod_out = os.path.abspath(mod_out)
+    new = mod_out + '.new'
+    if os.path.isdir(new):
+        shutil.rmtree(new)
+    print('4/4 writing the mod folder %s' % mod_out)
+    for rel in TARGETS:
+        built = os.path.join(out, rel[:-4] if rel.endswith('.dcx') else rel)
+        if not os.path.isfile(built):
+            continue
+        data = open(built, 'rb').read()
+        dest = os.path.join(new, rel)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        open(dest, 'wb').write(dcx.encode(data) if rel.endswith('.dcx') else data)
+        print('  wrote', rel)
+    with open(os.path.join(new, 'LEIA-ME.txt'), 'w', encoding='utf-8-sig', newline='\r\n') as f:
+        f.write('Tradução PT-BR de Demon\'s Souls, versão %s (fontes: %s).\n'
+                'Estes arquivos foram montados no seu PC a partir da sua própria cópia do jogo.\n'
+                'https://github.com/StarKillerChief/demons-souls-pt-br\n' % (VERSION, fonts))
+    if os.path.isdir(mod_out):
+        old = mod_out + '.old'
+        if os.path.isdir(old):
+            shutil.rmtree(old)
+        os.rename(mod_out, old)
+        os.rename(new, mod_out)
+        shutil.rmtree(old, ignore_errors=True)
+    else:
+        os.rename(new, mod_out)
+    print('done: the mod is in %s' % mod_out)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('cmd', choices=['install', 'uninstall', 'status'])
     ap.add_argument('--game', required=True)
     ap.add_argument('--out', help='install: copy --game here first and apply there (the original stays untouched)')
     ap.add_argument('--in-place', action='store_true', help='install: apply to --game itself (only for a copy)')
+    ap.add_argument('--mod-out', help='install: write a Soulbrandt 0.2.0 mod folder here instead (the game is only read)')
     ap.add_argument('--text', default=TEXT)
     ap.add_argument('--force', action='store_true', help='uninstall: overwrite files changed after the install')
     ap.add_argument('--fonts', choices=['original', 'hd', 'novas'], default='original',
                     help='install: the original game fonts (default) or HD versions of them made on this PC')
     a = ap.parse_args()
     game = os.path.abspath(a.game)
+    if a.cmd == 'install' and a.mod_out:
+        install(find_usrdir(game), a.text, a.fonts, mod_out=a.mod_out)
+        return
     if a.cmd == 'install':
         if bool(a.out) == a.in_place:
             raise SystemExit('error: give exactly one of --out NEWDIR (recommended) or --in-place')

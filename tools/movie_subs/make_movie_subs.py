@@ -42,7 +42,16 @@ g = load('gen_ptbr_glyphs')
 dcx = load('dcx_tool')
 
 
+MOD_FIRST = []   # --mod: the translation installed as a Soulbrandt mod, read before the game's own folder
+
+
 def read_game_file(usr, rel):
+    for m in MOD_FIRST:
+        q = os.path.join(m, rel)
+        if os.path.isfile(q + '.dcx'):
+            return dcx.decode(open(q + '.dcx', 'rb').read())
+        if os.path.isfile(q):
+            return open(q, 'rb').read()
     p = os.path.join(usr, rel)
     if os.path.isfile(p + '.dcx'):
         return dcx.decode(open(p + '.dcx', 'rb').read())
@@ -161,7 +170,10 @@ def main():
     ap.add_argument('--game', required=True)
     ap.add_argument('--subs', required=True)
     ap.add_argument('--out', required=True)
+    ap.add_argument('--mod', help='a mod folder laid out as below USRDIR (the translation as a Soulbrandt mod)')
     a = ap.parse_args()
+    if a.mod:
+        MOD_FIRST.append(a.mod)
     usr = os.path.join(a.game, 'PS3_GAME', 'USRDIR')
     os.makedirs(a.out, exist_ok=True)
     art = Art(usr)

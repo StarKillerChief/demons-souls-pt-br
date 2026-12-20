@@ -239,8 +239,14 @@ def cmd_state(a):
                 s['game'] = src
                 s.update(game_info(src))
                 extra.append(src)
-                s.update(installed_info(usrdir_of(ov)) if on else {'installed': False})
-                s['subs'] = on and sb.is_ours(os.path.join(prog, sb.DLL))
+                mod = sb.mod_info(prog) if sb.mods_supported(prog) else None
+                if mod:      # Soulbrandt 0.2+: the translation is a mod in its mods folder (pack 0.1.4 and later)
+                    s.update({'installed': True, 'fonts': mod.get('fonts', 'original'),
+                              'version': mod.get('version', '0.1.4'), 'as_mod': True,
+                              'mod_on': sb.mod_enabled(prog)})
+                else:
+                    s.update(installed_info(usrdir_of(ov)) if on else {'installed': False})
+                s['subs'] = bool(on or mod) and sb.is_ours(os.path.join(prog, sb.DLL))
             except SystemExit:
                 s['prepared'] = False
         out['soulbrandt'] = s

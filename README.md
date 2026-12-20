@@ -95,8 +95,9 @@ O mesmo programa troca a fonte, reinstala e desinstala. O passo a passo também 
 </p>
 
 > [!TIP]
-> No Soulbrandt, o instalador nunca altera a pasta original do jogo nem a do RPCS3: ele monta uma pasta própria para
-> a tradução e aponta o Soulbrandt para ela. No RPCS3, os arquivos trocados são guardados antes e voltam na
+> No Soulbrandt 0.2 ou mais novo, a tradução é instalada como um mod, na pasta de mods do Soulbrandt: ela aparece na
+> aba Mods do jogo como "Tradução PT-BR" e pode ser desligada ali. A pasta original do jogo e a do RPCS3 nunca são
+> alteradas. No Soulbrandt 0.1, o instalador monta uma pasta própria para a tradução e aponta o Soulbrandt para ela. No RPCS3, os arquivos trocados são guardados antes e voltam na
 > desinstalação. Os seus saves não são tocados. O logo e as pinturas que aparecem no instalador também vêm da sua
 > cópia do jogo.
 

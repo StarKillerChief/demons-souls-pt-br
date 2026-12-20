@@ -128,8 +128,68 @@ static void to_yuv(int r, int g, int b, uint8_t& y, uint8_t& u, uint8_t& v)
     v = clamp8(128 + (112 * r - 102 * g - 10 * b) / 256);
 }
 
+// The translation as a Soulbrandt mod (pack 0.1.4 and later): movie_subs/ptbr-mod.txt names, one a line in UTF-8,
+// the mods folder's load_order.txt, the mod's folder name and the mod profile (mods/soulbrandt.me3). Subtitles show
+// only while the order file has the mod on, so a player who turns the translation off in the game's Mods window
+// gets the movies without them. With a profile in place the game does not read the order file: subtitles then show.
+// No such file (an older install, or the RPCS3 route): subtitles always show.
+static std::wstring wide(const std::string& u8)
+{
+    int n = MultiByteToWideChar(CP_UTF8, 0, u8.c_str(), (int)u8.size(), nullptr, 0);
+    std::wstring w(n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, u8.c_str(), (int)u8.size(), &w[0], n);
+    return w;
+}
+static bool read_lines(const std::wstring& path, std::vector<std::string>& out)
+{
+    FILE* f = _wfopen(path.c_str(), L"rb");
+    if (!f) return false;
+    std::string all;
+    char buf[4096];
+    size_t got;
+    while ((got = fread(buf, 1, sizeof buf, f)) > 0) all.append(buf, got);
+    fclose(f);
+    if (all.size() >= 3 && (unsigned char)all[0] == 0xEF && (unsigned char)all[1] == 0xBB && (unsigned char)all[2] == 0xBF)
+        all.erase(0, 3);
+    size_t start = 0;
+    while (start <= all.size()) {
+        size_t end = all.find('\n', start);
+        std::string line = all.substr(start, end == std::string::npos ? std::string::npos : end - start);
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t')) line.pop_back();
+        out.push_back(line);
+        if (end == std::string::npos) break;
+        start = end + 1;
+    }
+    return true;
+}
+static bool translation_on()
+{
+    std::vector<std::string> cfg;
+    if (!read_lines(wide(dll_dir() + "movie_subs\\ptbr-mod.txt"), cfg) || cfg.size() < 2) return true;
+    if (cfg.size() >= 3 && !cfg[2].empty() && GetFileAttributesW(wide(cfg[2]).c_str()) != INVALID_FILE_ATTRIBUTES)
+        return true;
+    std::vector<std::string> order;
+    if (!read_lines(wide(cfg[0]), order)) return false;
+    for (const std::string& raw : order) {
+        size_t i = raw.find_first_not_of(" \t");
+        if (i == std::string::npos) continue;
+        size_t j = raw.find_first_of(" \t", i);
+        if (j == std::string::npos) continue;
+        std::string word = raw.substr(i, j - i);
+        for (char& c : word) c = (char)tolower((unsigned char)c);
+        if (word != "on" && word != "off") continue;
+        size_t k = raw.find_first_not_of(" \t", j);
+        if (k != std::string::npos && raw.substr(k) == cfg[1]) return word == "on";  // the first line for it counts
+    }
+    return false;  // not listed: the game keeps it off
+}
+
 static void load_sprites(Stream* s)
 {
+    if (!translation_on()) {
+        log_line("movie %s: the translation mod is off, no subtitles (%d)\n", s->hash, 0);
+        return;
+    }
     std::string dir = dll_dir() + "movie_subs\\";
     FILE* f = fopen((dir + s->hash + ".subs").c_str(), "r");
     if (!f) return;

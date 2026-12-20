@@ -29,6 +29,30 @@ Soulbrandt's setup can use the game straight from RPCS3's library ("Import from 
 
 Also: when `setup-folder.txt` names a folder setup never built in, the tool uses the usual folder (`%LOCALAPPDATA%\DemonsSoulsRecomp`) if that one holds ready.txt.
 
+## Soulbrandt 0.2 and later: the translation is a mod (pack 0.1.4, 2026-12-20)
+
+On Soulbrandt 0.2.0+ (read from `setup/release-info.txt`), `ptbr_soulbrandt.py instalar` no longer builds the
+`ptbr-game` folder of junctions. It builds the translated `font`, `msg` and `menu` files from the game folder setup
+uses and writes them as one mod, `<data folder>/mods/Tradução PT-BR`, put at the top of `load_order.txt` and on
+(Soulbrandt docs/143 section 2a). The mod also holds `LEIA-ME.txt` and `ptbr.json` (the pack version and font choice);
+both are note kinds, so Soulbrandt counts the mod as look-only and online play stays on.
+
+Why: Soulbrandt 0.2.2's Mods window indexes the game folder without following directory links, so with `ptbr-game`
+every gameplay mod was listed as "No game files" (filed as Soulbrandt issue 1007). A mod also lets the player turn the
+translation off in the game.
+
+- Upgrading from the `ptbr-game` install: `ready.txt` is pointed back at the source folder and `ptbr-game` removed.
+- Movie subtitles: the avcodec stand-in reads `movie_subs/ptbr-mod.txt` (order file, mod name, profile path). It shows
+  subtitles only while the order file has the mod on; with a `soulbrandt.me3` profile present it always shows them
+  (the profile decides the mods then). `make_movie_subs.py --mod` reads the accented font from the mod folder.
+- A `soulbrandt.me3` profile overrides `load_order.txt`: the installer prints a note asking to add the folder to it.
+- Uninstall removes the mod folder and its order line, and puts the official avcodec back.
+- Soulbrandt 0.1.x (no mods) keeps the `ptbr-game` route.
+
+Tested on a portable Soulbrandt 0.2.2: the Mods window listed "Tradução PT-BR" on top as look-only, the game showed
+PT-BR text in the Nexus, subtitles loaded with the mod on and were skipped with it off (turned off by the mod manager),
+and uninstall restored the official avcodec.
+
 ## Soulbrandt 0.2.1 and later: the new folders and FFmpeg (2026-12-20)
 - **Setup's folder.** From 0.2.1 a new install keeps setup's build in the one data folder, `%LOCALAPPDATA%\Soulbrandt\setup-data`; the earlier `%LOCALAPPDATA%\DemonsSoulsRecomp` is still used when setup's work or a folder choice is in it. `find_data` now follows Soulbrandt's own rules (`port/ui/src/setup_folder.hpp`, v0.2.2): `DES_SETUP_DATA`, then the choice in `setup-folder.txt`, then the usual folder (portable `data\setup-data`, the earlier shared folder, or the one data folder; a portable install that chose nothing and was built in the shared folder keeps it, Soulbrandt issue #364). Before this, an install made fresh on 0.2.x was reported as "not prepared" (PT-BR issue #1). Reproduced on a sandbox layout (`LOCALAPPDATA` pointed at a scratch folder): the v0.1.2 tools answered `prepared: false`; the new ones find the build.
 - **The mods folder** (`soulbrandt_mods.data_folder`) follows the same file: `DES_DATA_DIR`, portable `data`, the earlier `%APPDATA%\DemonsSoulsRecomp\DemonsSouls` when it holds anything, else `%LOCALAPPDATA%\Soulbrandt`.

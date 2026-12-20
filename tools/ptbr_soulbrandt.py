@@ -32,6 +32,7 @@ A Soulbrandt update puts its own avcodec-62.dll back and asks for its setup to r
 movie subtitles return when `instalar` runs again. If anything here is missing, movies simply play with no subtitles.
 """
 import argparse
+import json
 import importlib.util
 import os
 import shutil
@@ -212,6 +213,91 @@ def game_running():
     return b'Soulbrandt.exe' in (r.stdout or b'')
 
 
+# --- Soulbrandt 0.2 and later: the translation as a mod ---------------------------------------------------------
+# Soulbrandt 0.2.0 reads mods from <data folder>/mods (its docs/143 section 2a). There the translation is one mod
+# folder, at the top of load_order.txt and on, and the game folder setup uses is left as it is: no ptbr-game, no
+# change to ready.txt. Its files are only font, msg and menu (plus notes), so the game counts it as a look-only mod
+# and online play stays on. The player can turn it off in the game's Mods window. Soulbrandt 0.1.x has no mods: there
+# the ptbr-game folder above is still used.
+MOD_NAME = 'Tradução PT-BR'
+MOD_NOTE = 'ptbr.json'          # a note (.json): the game does not count it as a game file
+SUBS_CFG = 'ptbr-mod.txt'       # in movie_subs/: tells the subtitle stand-in which order-file line to follow
+
+
+def soulbrandt_version(program):
+    try:
+        for line in open(os.path.join(program, 'setup', 'release-info.txt'), encoding='utf-8-sig', errors='replace'):
+            if line.startswith('version='):
+                return tuple(int(x) for x in line[8:].strip().split('-')[0].split('.')[:3])
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def mods_supported(program):
+    v = soulbrandt_version(program)
+    return bool(v) and v >= (0, 2, 0)
+
+
+def mods_module():
+    return load(os.path.join(HERE, 'soulbrandt_mods.py'), 'soulbrandt_mods')
+
+
+def mod_dir(program):
+    return os.path.join(mods_module().mods_folder(program), MOD_NAME)
+
+
+def mod_info(program):
+    """The installed translation mod's note ({'version', 'fonts', ...}), or None."""
+    try:
+        return json.load(open(os.path.join(mod_dir(program), MOD_NOTE), encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+
+
+def mod_enabled(program):
+    sbm = mods_module()
+    for name, on in sbm.read_order(sbm.mods_folder(program)):
+        if name == MOD_NAME:
+            return on
+    return False
+
+
+def profile_path(program):
+    return os.environ.get('DES_MODS_PROFILE') or os.path.join(mods_module().mods_folder(program), 'soulbrandt.me3')
+
+
+def install_mod(program, game, text, fonts, pack):
+    sbm = mods_module()
+    mods = sbm.mods_folder(program)
+    os.makedirs(mods, exist_ok=True)
+    usr = pack.find_usrdir(game)
+    pack.install(usr, text, fonts, mod_out=os.path.join(mods, MOD_NAME))
+    with open(os.path.join(mods, MOD_NAME, MOD_NOTE), 'w', encoding='utf-8') as f:
+        json.dump({'pack': 'demons-souls-ptbr', 'version': pack.VERSION, 'fonts': fonts}, f, indent=1)
+    sbm.set_mod(mods, MOD_NAME, on=True, position='top')
+    if os.path.isfile(profile_path(program)):
+        print('Aviso: o Soulbrandt esta usando um perfil de mods (%s). Com ele, a lista de mods do jogo vem do perfil: '
+              'adicione a pasta "%s" ao perfil para a traducao aparecer no jogo.' % (profile_path(program), MOD_NAME))
+
+
+def remove_mod(program):
+    sbm = mods_module()
+    mods = sbm.mods_folder(program)
+    d = os.path.join(mods, MOD_NAME)
+    if os.path.isdir(d):
+        shutil.rmtree(d)
+    if os.path.isfile(os.path.join(mods, sbm.ORDER_FILE)):
+        sbm.write_order(mods, [(n, on) for n, on in sbm.read_order(mods) if n != MOD_NAME])
+
+
+def write_subs_cfg(program):
+    sbm = mods_module()
+    mods = sbm.mods_folder(program)
+    with open(os.path.join(program, 'movie_subs', SUBS_CFG), 'w', encoding='utf-8', newline='\n') as f:
+        f.write('%s\n%s\n%s\n' % (os.path.join(mods, sbm.ORDER_FILE), MOD_NAME, profile_path(program)))
+
+
 def clear_cache(data):
     cache = os.path.join(data, 'hdd1', 'cache')
     if os.path.isdir(cache):
@@ -244,7 +330,7 @@ def dll_exports(path):
         return None
 
 
-def install_subs(program, game):
+def install_subs(program, game, mod=None):
     shim = os.path.join(HERE, 'movie_subs', DLL)
     cur = os.path.join(program, DLL)
     if not os.path.isfile(shim):
@@ -263,7 +349,7 @@ def install_subs(program, game):
     mk = load(os.path.join(HERE, 'movie_subs', 'make_movie_subs.py'), 'make_movie_subs')
     out = os.path.join(program, 'movie_subs')
     shutil.rmtree(out, ignore_errors=True)
-    sys.argv = ['make_movie_subs', '--game', game, '--subs', os.path.join(HERE, '..', 'text', 'movies'), '--out', out]
+    sys.argv = ['make_movie_subs', '--game', game, '--subs', os.path.join(HERE, '..', 'text', 'movies'), '--out', out] + (['--mod', mod] if mod else [])
     mk.main()
     if official == cur:  # first install, or an update put the official file back: keep the file it brought
         shutil.copyfile(cur, os.path.join(program, ORIG) + '.tmp')
@@ -335,18 +421,38 @@ def main():
     on = os.path.normcase(game) == os.path.normcase(ov)
     source = overlay_source(ov) if on else game
     pack = load(os.path.join(HERE, 'install_ptbr.py'), 'install_ptbr')
+    as_mod = mods_supported(program)
     print('Soulbrandt: ' + program)
     print('Jogo:       ' + (source or game))
     if a.cmd == 'estado':
-        print('Traducao:   ' + ('instalada (pasta propria: %s)' % ov if on else 'nao instalada'))
+        if as_mod:
+            info = mod_info(program)
+            state = ('instalada como mod (%s, %s)' % (mod_dir(program), 'ligado' if mod_enabled(program) else 'DESLIGADO'))
+            print('Traducao:   ' + (state if info else 'nao instalada') + (' + pasta propria antiga' if on else ''))
+        else:
+            print('Traducao:   ' + ('instalada (pasta propria: %s)' % ov if on else 'nao instalada'))
         print('Legendas:   ' + ('instaladas' if is_ours(os.path.join(program, DLL)) else 'nao instaladas'))
         return
     if game_running():
         fail('feche o Soulbrandt e rode de novo.')
-    if a.cmd == 'instalar':
-        text = os.path.join(HERE, '..', 'text')
-        src = source if on else game
-        if src and os.path.isdir(src):
+    text = os.path.join(HERE, '..', 'text')
+    if a.cmd == 'instalar' and as_mod:
+        if not source or not os.path.isdir(source):
+            fail('nao encontrei a pasta do jogo (%s).' % source)
+        pack.step('folder')
+        print('Montando a traducao como mod do Soulbrandt (a pasta do jogo nao e alterada)...')
+        install_mod(program, source, text, a.fontes or ask_fonts(pack, pack.find_usrdir(source)), pack)
+        if on:   # an earlier pack's own game folder: the mod replaces it
+            set_ready_game(data, source)
+            remove_overlay(ov)
+        pack.step('subs')
+        install_subs(program, source, mod_dir(program))
+        if os.path.isdir(os.path.join(program, 'movie_subs')):
+            write_subs_cfg(program)
+        clear_cache(data)
+        print('\nPronto! Abra o Soulbrandt normalmente. A traducao aparece em Mods como "%s".' % MOD_NAME)
+    elif a.cmd == 'instalar':
+        if source and os.path.isdir(source):
             # a fresh folder every time, copied from the game as it is now (say, freshly extracted without another
             # translation), built beside the current one and swapped in only once the translation is in it: if
             # anything fails, the install already in place (or the plain game) stays exactly as it was
@@ -355,7 +461,7 @@ def main():
                 remove_overlay(new)
             pack.step('folder')
             print('Preparando uma pasta propria para a traducao (a pasta original do jogo nao e alterada)...')
-            build_overlay(src, new)
+            build_overlay(source, new)
             try:
                 usr = pack.find_usrdir(new)
                 pack.install(usr, text, a.fontes or ask_fonts(pack, usr))
@@ -379,6 +485,8 @@ def main():
                 fail('nao sei para qual pasta do jogo voltar (%s). Nada foi alterado.' % source)
             set_ready_game(data, source)
         remove_overlay(ov)
+        if as_mod:
+            remove_mod(program)
         remove_subs(program)
         clear_cache(data)
         print('\nPronto! O jogo voltou ao original.')

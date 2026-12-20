@@ -8,15 +8,23 @@
 --program  the folder with Soulbrandt.exe. Default: the folder holding the pack's PT-BR folder.
 --data     setup's folder. Default: found the way Soulbrandt finds it (below).
 
-Setup's folder: a portable install (portable.txt beside the program) keeps it in data/setup-data; otherwise
-%LOCALAPPDATA%/DemonsSoulsRecomp, or the Build folder named by setup-folder.txt inside that folder. setup/ready.txt
-there names the game folder, in full or relative to setup's folder.
+Setup's folder, found as Soulbrandt's setup_folder.hpp finds it (0.2.1 and later; docs/164):
+- DES_SETUP_DATA when set;
+- else the "usual" folder: data/setup-data beside the program in a portable install (portable.txt beside it); else
+  the earlier versions' %LOCALAPPDATA%/DemonsSoulsRecomp when setup's work (setup/ready.txt, setup/journal.json) or a
+  choice (setup-folder.txt) is in it; else the one data folder's %LOCALAPPDATA%/Soulbrandt/setup-data. A portable
+  install that chose nothing and was built in that shared folder before keeps using it (Soulbrandt issue #364);
+- the folder named by setup-folder.txt in the usual folder wins, when there is one.
+setup/ready.txt there names the game folder, in full or relative to setup's folder.
 
 What it changes, all undone by `desinstalar`:
 - nothing in the game folder setup uses (it may be RPCS3's own library folder or the player's disc copy): the
   translation goes into a folder of its own, <setup's folder>/ptbr-game, and ready.txt's game= line points there
   (see build_overlay below); `desinstalar` points it back and deletes that folder;
-- avcodec-62.dll in the program folder: the official file is kept as avcodec-62.orig.dll, and movie_subs/ is added;
+- avcodec-62.dll in the program folder: the official file is kept as avcodec-62-orig.dll, and movie_subs/ is added
+  (only when the stand-in exports every function the official file does: Soulbrandt 0.2's avformat-62.dll imports many
+  of them through the same name, so a missing one would stop movies; then the official file stays and movies play
+  without subtitles). Packs before 0.2 kept it as avcodec-62.orig.dll; both names are cleaned up;
 - setup's game cache (hdd1/cache) is emptied, because the game copies files there and would keep showing old ones.
   The game fills it again by itself. Saves and settings are not touched.
 
@@ -31,8 +39,9 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DLL, ORIG = 'avcodec-62.dll', 'avcodec-62.orig.dll'
-OUR_MARK = ORIG.encode()  # the official FFmpeg file never names this
+DLL, ORIG = 'avcodec-62.dll', 'avcodec-62-orig.dll'
+OLD_ORIG = 'avcodec-62.orig.dll'                      # packs before 0.2
+OUR_MARKS = (ORIG.encode(), OLD_ORIG.encode())        # the official FFmpeg file names neither
 
 
 def load(path, name):
@@ -50,20 +59,44 @@ def has_ready(data):
     return os.path.isfile(os.path.join(data, 'setup', 'ready.txt'))
 
 
-def find_data(program):
-    if os.path.isfile(os.path.join(program, 'portable.txt')):
-        return os.path.join(program, 'data', 'setup-data')
-    base = os.environ.get('LOCALAPPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Local')
-    usual = os.path.join(base, 'DemonsSoulsRecomp')
+def holds_setup(folder):
+    return has_ready(folder) or os.path.isfile(os.path.join(folder, 'setup', 'journal.json'))
+
+
+def chosen_folder(usual):
+    """The folder <usual>/setup-folder.txt names (its first line that is not empty or a comment), or None."""
     try:
         for line in open(os.path.join(usual, 'setup-folder.txt'), encoding='utf-8-sig', errors='replace'):
             line = line.strip()
             if line and not line.startswith('#'):
-                named = os.path.normpath(line if os.path.isabs(line) else os.path.join(usual, line))
-                # a folder chosen on setup's screens but never built in: the build is in the usual place
-                return named if has_ready(named) or not has_ready(usual) else usual
+                return os.path.normpath(line if os.path.isabs(line) else os.path.join(usual, line))
     except OSError:
         pass
+    return None
+
+
+def shared_folder():
+    base = os.environ.get('LOCALAPPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Local')
+    old = os.path.join(base, 'DemonsSoulsRecomp')          # Soulbrandt 0.2.0 and earlier
+    if holds_setup(old) or os.path.isfile(os.path.join(old, 'setup-folder.txt')):
+        return old
+    return os.path.join(base, 'Soulbrandt', 'setup-data')   # the one data folder (0.2.1 and later)
+
+
+def find_data(program):
+    given = os.environ.get('DES_SETUP_DATA')
+    if given:
+        return os.path.normpath(given)
+    shared = shared_folder()
+    usual = shared
+    if os.path.isfile(os.path.join(program, 'portable.txt')):
+        usual = os.path.join(program, 'data', 'setup-data')
+        if not chosen_folder(usual) and not holds_setup(usual) and holds_setup(shared):
+            usual = shared                                  # Soulbrandt issue #364
+    named = chosen_folder(usual)
+    if named:
+        # a folder chosen on setup's screens but never built in: the build is in the usual place
+        return named if has_ready(named) or not has_ready(usual) else usual
     return usual
 
 
@@ -165,7 +198,8 @@ def remove_overlay(ov):
 
 def is_ours(path):
     try:
-        return OUR_MARK in open(path, 'rb').read()
+        data = open(path, 'rb').read()
+        return any(m in data for m in OUR_MARKS)
     except OSError:
         return False
 
@@ -184,6 +218,32 @@ def clear_cache(data):
         shutil.rmtree(cache, ignore_errors=True)
 
 
+def dll_exports(path):
+    """The names a DLL exports (its PE export table), or None when it cannot be read."""
+    import struct
+    try:
+        d = open(path, 'rb').read()
+        pe = struct.unpack_from('<I', d, 0x3C)[0]
+        nsec, optsz = struct.unpack_from('<H', d, pe + 6)[0], struct.unpack_from('<H', d, pe + 20)[0]
+        opt = pe + 24
+        ddir = opt + (112 if struct.unpack_from('<H', d, opt)[0] == 0x20b else 96)
+        secs = [struct.unpack_from('<IIII', d, opt + optsz + 40 * i + 8) for i in range(nsec)]
+
+        def off(rva):
+            for vs, va, rs, raw in secs:
+                if va <= rva < va + max(vs, rs):
+                    return rva - va + raw
+            raise ValueError(rva)
+
+        def cstr(o):
+            return d[o:d.index(b'\0', o)].decode('ascii')
+        e = off(struct.unpack_from('<I', d, ddir)[0])
+        n, names = struct.unpack_from('<I', d, e + 24)[0], off(struct.unpack_from('<I', d, e + 32)[0])
+        return {cstr(off(struct.unpack_from('<I', d, names + 4 * i)[0])) for i in range(n)}
+    except (OSError, ValueError, struct.error, UnicodeDecodeError):
+        return None
+
+
 def install_subs(program, game):
     shim = os.path.join(HERE, 'movie_subs', DLL)
     cur = os.path.join(program, DLL)
@@ -193,24 +253,37 @@ def install_subs(program, game):
     if not os.path.isfile(cur):
         print('Legendas dos filmes: esta versao do Soulbrandt nao tem %s, seguindo sem elas.' % DLL)
         return
+    official = os.path.join(program, ORIG) if is_ours(cur) else cur
+    want, have = dll_exports(official), dll_exports(shim)
+    if not want or not have or not want <= have:
+        remove_subs(program)
+        print('Legendas dos filmes: esta versao do Soulbrandt usa um %s diferente; seguindo sem legendas nos filmes '
+              '(os filmes tocam normalmente).' % DLL)
+        return
     mk = load(os.path.join(HERE, 'movie_subs', 'make_movie_subs.py'), 'make_movie_subs')
     out = os.path.join(program, 'movie_subs')
     shutil.rmtree(out, ignore_errors=True)
     sys.argv = ['make_movie_subs', '--game', game, '--subs', os.path.join(HERE, '..', 'text', 'movies'), '--out', out]
     mk.main()
-    if not is_ours(cur):  # first install, or an update put the official file back: keep the file it brought
-        shutil.copyfile(cur, os.path.join(program, ORIG))
+    if official == cur:  # first install, or an update put the official file back: keep the file it brought
+        shutil.copyfile(cur, os.path.join(program, ORIG) + '.tmp')
+        os.replace(os.path.join(program, ORIG) + '.tmp', os.path.join(program, ORIG))
     shutil.copyfile(shim, cur + '.tmp')
     os.replace(cur + '.tmp', cur)
+    old = os.path.join(program, OLD_ORIG)   # an earlier pack's copy of an earlier version's file
+    if os.path.isfile(old):
+        os.remove(old)
 
 
 def remove_subs(program):
-    cur, orig = os.path.join(program, DLL), os.path.join(program, ORIG)
-    if os.path.isfile(orig):
-        if is_ours(cur):
-            os.replace(orig, cur)
-        else:
-            os.remove(orig)  # an update already put its own file back
+    cur = os.path.join(program, DLL)
+    for name in (ORIG, OLD_ORIG):
+        orig = os.path.join(program, name)
+        if os.path.isfile(orig):
+            if is_ours(cur):
+                os.replace(orig, cur)
+            else:
+                os.remove(orig)  # an update already put its own file back
     shutil.rmtree(os.path.join(program, 'movie_subs'), ignore_errors=True)
 
 

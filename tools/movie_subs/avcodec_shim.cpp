@@ -1,8 +1,9 @@
 // Movie subtitles without touching the game program.
 //
 // Soulbrandt opens FFmpeg's avcodec-62.dll at run time and resolves a small set of functions by name. This DLL takes
-// that name, forwards everything to the real library (kept beside it as avcodec-62.orig.dll) and blends subtitle
-// sprites into decoded pictures. If anything is missing, it only forwards: movies play as they always did.
+// that name, forwards everything to the real library (kept beside it as avcodec-62-orig.dll) and blends subtitle
+// sprites into decoded pictures. Every other function of the library is forwarded to the same file by name (make_def.py),
+// so avformat-62.dll, which imports many of them, loads through this DLL too. If anything is missing, it only forwards: movies play as they always did.
 //
 // Pictures are copied before blending, because the decoder still uses its own buffers as reference frames.
 //
@@ -62,7 +63,7 @@ static void load_real()
 {
     std::lock_guard<std::mutex> lk(g_mu);
     if (g_real) return;
-    g_real = LoadLibraryA((dll_dir() + "avcodec-62.orig.dll").c_str());
+    g_real = LoadLibraryA((dll_dir() + "avcodec-62-orig.dll").c_str());
     if (!g_real) return;
     p_version = (Fn)GetProcAddress(g_real, "avcodec_version");
     p_find = (Fn)GetProcAddress(g_real, "avcodec_find_decoder");

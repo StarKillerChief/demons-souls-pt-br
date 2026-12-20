@@ -28,9 +28,13 @@ for t in TOOLS:
     shutil.copy(os.path.join(REPO, 'tools', t), os.path.join(root, 'pack', 'tools', t))
 ms = os.path.join(REPO, 'tools', 'movie_subs')
 shutil.copy(os.path.join(ms, 'make_movie_subs.py'), os.path.join(root, 'pack', 'tools', 'movie_subs'))
+# every avcodec function: its own few, the rest forwarded to the official DLL (avformat-62.dll imports them too)
+deffile = os.path.join(a.out, 'avcodec_shim.def')
+subprocess.run([sys.executable, os.path.join(ms, 'make_def.py'), deffile], check=True)
+shutil.copy(os.path.join(ms, 'avcodec62_exports.txt'), os.path.join(root, 'pack', 'tools', 'movie_subs'))
 subprocess.run([a.cxx, '-O2', '-std=c++17', '-shared', '-static', '-s', '-o',
                 os.path.join(root, 'pack', 'tools', 'movie_subs', 'avcodec-62.dll'),
-                os.path.join(ms, 'avcodec_shim.cpp')], check=True)
+                os.path.join(ms, 'avcodec_shim.cpp'), deffile], check=True)
 shutil.copytree(os.path.join(REPO, 'text'), os.path.join(root, 'pack', 'text'))
 shutil.copytree(os.path.join(REPO, 'tools', 'fonts'), os.path.join(root, 'pack', 'tools', 'fonts'))   # EB Garamond (OFL), TeX Gyre Schola (GUST)
 for f in ('LICENSE', 'NOTICE.md'):

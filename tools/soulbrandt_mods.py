@@ -3,8 +3,7 @@
 
 The folder is the whole contract between a mod manager and the game:
 
-- `<data folder>\\mods`, where the data folder holds `settings.ini`: `%APPDATA%\\DemonsSoulsRecomp\\DemonsSouls` on
-  Windows, `data` beside the program in a portable install, or `DES_MODS_DIR` when set.
+- `<data folder>\\mods`, where the data folder holds `settings.ini` (see data_folder), or `DES_MODS_DIR` when set.
 - One folder per mod, named as the mod, laid out as below the disc's `PS3_GAME\\USRDIR`.
 - `mods\\load_order.txt`: UTF-8 (a byte order mark is allowed), one line per mod, the first one first:
   `on` or `off` (any case), spaces or a tab, then the folder's name. `#` lines, blank lines and lines that start with
@@ -24,11 +23,23 @@ HEADER = ('# The mods, the first one first. When two mods that are on change the
 
 
 def data_folder(program=None):
-    """Soulbrandt's data folder (the one with settings.ini) for the program folder given, or None."""
+    """Soulbrandt's data folder (the one with settings.ini) for the program folder given: data beside the program in a
+    portable install; else the earlier versions' %APPDATA%\\DemonsSoulsRecomp\\DemonsSouls when it holds anything;
+    else the one data folder %LOCALAPPDATA%\\Soulbrandt (Soulbrandt 0.2.1 and later, setup_folder.hpp)."""
+    given = os.environ.get('DES_DATA_DIR')
+    if given:
+        return given
     if program and os.path.isfile(os.path.join(program, 'portable.txt')):
         return os.path.join(program, 'data')
     appdata = os.environ.get('APPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Roaming')
-    return os.path.join(appdata, 'DemonsSoulsRecomp', 'DemonsSouls')
+    old = os.path.join(appdata, 'DemonsSoulsRecomp', 'DemonsSouls')
+    try:
+        if any(os.scandir(old)):
+            return old
+    except OSError:
+        pass
+    local = os.environ.get('LOCALAPPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Local')
+    return os.path.join(local, 'Soulbrandt')
 
 
 def mods_folder(program=None):

@@ -1,10 +1,11 @@
-﻿TRADUÇÃO PT-BR DE DEMON'S SOULS — v0.1.2 (versão de teste)
+﻿TRADUÇÃO PT-BR DE DEMON'S SOULS — v0.1.3 (versão de teste)
 Feita por Fábio (StarKillerChief), com ajuda do Claude (IA da Anthropic). Sem fins lucrativos e sem
 vínculo com os donos do jogo nem com o autor do Soulbrandt.
 
 O que fica em português: menus, itens, magias, diálogos, legendas dos vídeos, os letreiros
 grandes (VOCÊ MORREU, DEMÔNIO DESTRUÍDO e os outros) e as telas de carregamento.
-Funciona no Soulbrandt (recomendado) e no RPCS3. Versão americana do jogo (BLUS30443).
+Funciona no Soulbrandt (recomendado; testado na versão 0.2.2) e no RPCS3. Versão americana do jogo
+(BLUS30443).
 
 
 ANTES DE COMEÇAR
@@ -44,6 +45,14 @@ instalada.
 QUANDO O SOULBRANDT FOR ATUALIZADO
 A atualização apaga a tradução. Abra o Soulbrandt uma vez, deixe ele preparar o jogo de novo,
 feche, abra "Tradução PT-BR.exe" e clique em "Instalar tradução".
+
+
+O QUE AINDA FICA EM INGLÊS (É DO PRÓPRIO SOULBRANDT)
+A tradução só altera os arquivos do jogo, nunca o programa do Soulbrandt. Por isso continuam em
+inglês a tela inicial do Soulbrandt (Play, Settings, Mods, Seamless Co-op...), o menu que abre com
+F1 ou L3 + R3, as telas de preparar o jogo e de atualização, e o menu da estátua do Nexus. Esses
+textos ficam dentro do Soulbrandt.exe. Pedimos ao autor do Soulbrandt um arquivo de idioma para eles
+(github.com/JonathanDC64/Soulbrandt/issues/1006); quando existir, a tradução passa a cobrir tudo.
 
 
 COMO VOLTAR AO JOGO EM INGLÊS

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><img alt="Baixar a tradução" src="https://img.shields.io/badge/%E2%AC%87%20Baixar%20a%20tradu%C3%A7%C3%A3o-v0.1.2-c9b07c?style=for-the-badge&labelColor=1a1612"></a>
+  <a href="../../releases/latest"><img alt="Baixar a tradução" src="https://img.shields.io/badge/%E2%AC%87%20Baixar%20a%20tradu%C3%A7%C3%A3o-c9b07c?style=for-the-badge&labelColor=1a1612"></a>
 </p>
 
 <p align="center">
@@ -64,7 +64,7 @@ medidos contra as caixas de cada tela para não passarem das bordas.
 
 | Onde | Situação |
 |---|---|
-| **Soulbrandt** (PC) | ✅ Suportado. É o jeito recomendado: tudo traduzido, inclusive as legendas dos vídeos. |
+| **Soulbrandt** (PC) | ✅ Suportado. É o jeito recomendado: instala como mod, tudo traduzido, inclusive as legendas dos vídeos. |
 | **RPCS3** (emulador) | ✅ Suportado: textos, fontes, letreiros e telas de carregamento (os vídeos ficam sem legendas). |
 
 Por enquanto, só a versão americana do jogo (**BLUS30443**). A versão europeia (BLES00932) ainda não.
@@ -76,6 +76,13 @@ Por enquanto, só a versão americana do jogo (**BLUS30443**). A versão europei
 - **Já instalou outra tradução antes** (colocando arquivos traduzidos por cima do jogo)? Extraia o jogo limpo de novo antes de instalar a nossa. A nossa substitui os textos, mas não consegue desfazer o que a outra mudou em outros arquivos, e alguns menus podem ficar sem nomes (como o de viajar entre mundos). O instalador avisa quando encontra arquivos mudados. Se você já instalou a nossa antes, depois de extrair o jogo limpo é só clicar em **Reinstalar**.
 
 Não precisa instalar o Python nem mais nada: tudo o que o instalador usa já vem no pacote.
+
+## Como baixar
+
+Um download só serve para os dois: o mesmo instalador instala no Soulbrandt e no RPCS3.
+
+- **Soulbrandt (recomendado):** baixe o **`PT-BR-Soulbrandt.zip`** na página de [Releases](../../releases/latest) e extraia **dentro da pasta onde está o `Soulbrandt.exe`**. A tradução é instalada como um mod do Soulbrandt.
+- **RPCS3:** baixe **o mesmo arquivo**, extraia em qualquer pasta, abra o instalador, clique em **Mudar** e escolha **RPCS3**.
 
 ## Como instalar
 

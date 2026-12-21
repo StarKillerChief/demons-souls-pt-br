@@ -1,4 +1,4 @@
-﻿TRADUÇÃO PT-BR DE DEMON'S SOULS — v0.1.4 (versão de teste)
+﻿TRADUÇÃO PT-BR DE DEMON'S SOULS — v0.1.5 (versão de teste)
 Feita por Fábio (StarKillerChief), com ajuda do Claude (IA da Anthropic). Sem fins lucrativos e sem
 vínculo com os donos do jogo nem com o autor do Soulbrandt.
 
@@ -7,7 +7,11 @@ grandes (VOCÊ MORREU, DEMÔNIO DESTRUÍDO e os outros) e as telas de carregamen
 Funciona no Soulbrandt (recomendado; testado na versão 0.2.2) e no RPCS3. Versão americana do jogo
 (BLUS30443).
 
-NOVO NA v0.1.4: no Soulbrandt 0.2 ou mais novo, a tradução é instalada como um mod. Ela aparece na
+NOVO NA v0.1.5: o tradutor avisa com clareza quando as legendas dos filmes não foram instaladas (e por
+quê), diz se o seu Soulbrandt está desatualizado ou só meio atualizado, e instalar a tradução pelo
+gerenciador de mods agora também instala as legendas da abertura.
+
+NA v0.1.4: no Soulbrandt 0.2 ou mais novo, a tradução é instalada como um mod. Ela aparece na
 aba Mods do jogo (F1 ou L3+R3 > Mods) como "Tradução PT-BR", no topo da lista e ligada. Ali dá para
 desligar e ligar de novo; com ela desligada o jogo volta ao inglês e os vídeos ficam sem legenda.
 Ela só muda textos, fontes e menus, então o jogo online continua funcionando. Quem já tinha a
@@ -16,6 +20,9 @@ v0.1.3: abra o tradutor e clique em Reinstalar; a pasta própria antiga é desfe
 
 ANTES DE COMEÇAR
 - Soulbrandt: abra o Soulbrandt.exe pelo menos uma vez, deixe ele preparar o jogo até o fim e feche.
+  Se ele pedir para atualizar (tem dois pedidos: ao abrir o programa, e de novo na tela inicial dele,
+  com Play e Settings), faça os dois, feche, e só então instale a tradução. Sem isso a tradução funciona,
+  mas as legendas dos vídeos podem ficar de fora (o tradutor avisa).
 - RPCS3: tenha o Demon's Souls (BLUS30443) na lista de jogos do RPCS3.
 - Já instalou outra tradução antes (arquivos traduzidos colocados por cima do jogo)? Extraia o jogo
   limpo de novo antes de instalar a nossa. A nossa substitui os textos, mas não desfaz o que a outra

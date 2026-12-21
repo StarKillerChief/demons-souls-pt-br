@@ -242,11 +242,16 @@ def cmd_state(a):
                 mod = sb.mod_info(prog) if sb.mods_supported(prog) else None
                 if mod:      # Soulbrandt 0.2+: the translation is a mod in its mods folder (pack 0.1.4 and later)
                     s.update({'installed': True, 'fonts': mod.get('fonts', 'original'),
-                              'version': mod.get('version', '0.1.4'), 'as_mod': True,
+                              'version': mod.get('version', '0.1.5'), 'as_mod': True,
                               'mod_on': sb.mod_enabled(prog)})
                 else:
                     s.update(installed_info(usrdir_of(ov)) if on else {'installed': False})
-                s['subs'] = bool(on or mod) and sb.is_ours(os.path.join(prog, sb.DLL))
+                s['subs'] = bool(on or mod) and sb.subs_status(prog)[0] == 'ok' if sb.mods_supported(prog) \
+                    else bool(on) and sb.is_ours(os.path.join(prog, sb.DLL))
+                warns = sb.health(prog, data)
+                if warns:
+                    s['warning'] = warns[0][0].upper() + warns[0][1:]
+                s['other_copies'] = sb.other_copies(prog)
             except SystemExit:
                 s['prepared'] = False
         out['soulbrandt'] = s
@@ -341,6 +346,14 @@ def cmd_install(a):
     if a.target == 'soulbrandt':
         sys.argv = soulbrandt_args('instalar', a.fonts)
         run_quiet(sb.main)
+        prog = find_program()
+        if prog and sb.mods_supported(prog):    # say it when the movie subtitles did not go in, instead of "Pronto"
+            subs = sb.subs_status(prog)
+            if subs[0] != 'ok':
+                log('Legendas dos filmes NAO instaladas: ' + subs[1])
+            emit(step='done', target=a.target, fonts=a.fonts, subs=subs[0] == 'ok',
+                 warning=('As legendas dos filmes nao foram instaladas: %s.' % subs[1]) if subs[0] != 'ok' else '')
+            return
     else:
         usr = check_game(a.game)
         check_not_soulbrandt_game(a.game)

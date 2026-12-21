@@ -93,6 +93,7 @@ struct App {
     bool rp_installed = false;
     std::wstring rp_fonts;
     bool sb_other = false, sb_game_rpcs3 = false, rp_other = false;   // another translation in that copy; where it is
+    std::wstring sb_warn;                  // first plain-words problem with the Soulbrandt itself (half-updated, outdated)
     int sb_changed = 0, rp_changed = 0;   // files in font/msg/menu that differ from the US disc
     int rp_check = 0;                         // 0 none, 1 ok, -1 bad, 2 checking
     std::wstring rp_msg;
@@ -926,6 +927,11 @@ static void draw_installed() {
                                                         : L" Extraia o jogo limpo e clique em Reinstalar."),
              SHEET_X + 18, ny, SHEET_W - 18, 13.5f, GOLDHI);
     }
+    if (!app.target_rpcs3 && !app.sb_warn.empty()) {
+        float wy = by + 2 * bh + 18 + (changed > 0 ? 40 : 0);
+        text(L"!", SHEET_X + 2, wy, 14, 16, GOLDHI, DWRITE_FONT_WEIGHT_BOLD);
+        text(app.sb_warn, SHEET_X + 18, wy, SHEET_W - 18, 13.5f, GOLDHI);
+    }
 }
 
 static void draw_uninstalled() {
@@ -1033,6 +1039,7 @@ static void apply_state(const JVal &st) {
     app.sb_running = sb["running"].truthy();
     app.sb_installed = sb["installed"].truthy();
     app.sb_subs = sb["subs"].truthy();
+    app.sb_warn = W(sb["warning"].str(""));
     app.sb_program = W(sb["program"].str());
     app.sb_game = W(sb["game"].str());
     app.sb_fonts = W(sb["fonts"].str("original"));
@@ -1169,7 +1176,8 @@ static void on_line(int kind, const std::string &l) {
         app.busy = false;
         if (kind == J_INSTALL) {
             if (app.target_rpcs3) { app.rp_installed = true; app.rp_fonts = app.font; }
-            else { app.sb_installed = true; app.sb_subs = true; app.sb_fonts = app.font; }
+            else { app.sb_installed = true; app.sb_subs = v["subs"].kind == JVal::Null ? true : v["subs"].truthy();
+                   app.sb_warn = W(v["warning"].str("")); app.sb_fonts = app.font; }
             app.done_fresh = true;
             app.screen = S_INSTALLED;
         } else {

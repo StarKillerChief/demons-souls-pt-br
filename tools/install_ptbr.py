@@ -42,7 +42,7 @@ TARGETS = ([('font/%s/%s.%s.dcx' % (LANG, f, e)) for f in FONTS for e in ('ccm',
            + ['menu/menu.drb'])                                 # HUD layout (a plain file: the game opens it as is)
 
 
-VERSION = '0.1.4'
+VERSION = '0.1.5'
 
 
 def step(key, **info):
@@ -348,6 +348,8 @@ def write_mod(out, mod_out, fonts, dcx):
         f.write('Tradução PT-BR de Demon\'s Souls, versão %s (fontes: %s).\n'
                 'Estes arquivos foram montados no seu PC a partir da sua própria cópia do jogo.\n'
                 'https://github.com/StarKillerChief/demons-souls-pt-br\n' % (VERSION, fonts))
+    with open(os.path.join(new, 'ptbr.json'), 'w', encoding='utf-8') as f:   # a note (.json): not a game file
+        json.dump({'pack': 'demons-souls-ptbr', 'version': VERSION, 'fonts': fonts}, f, indent=1)
     if os.path.isdir(mod_out):
         old = mod_out + '.old'
         if os.path.isdir(old):
@@ -360,6 +362,41 @@ def write_mod(out, mod_out, fonts, dcx):
     print('done: the mod is in %s' % mod_out)
 
 
+def movie_subtitles_for_manager(game, mod_out, program=None):
+    """A mod manager builds only the mod folder, so the subtitle stand-in (avcodec-62.dll in the program folder) is put
+    in here, best effort: any failure is said in plain words and the mod stays (the movies then play with no subtitles;
+    ptbr_soulbrandt.py legendas does it later)."""
+    try:
+        sb = load_module('ptbr_soulbrandt')
+        prog = os.path.abspath(program) if program else sb.find_program_for_generator()
+        if not prog or not os.path.isfile(os.path.join(prog, 'Soulbrandt.exe')):
+            print('AVISO: nao achei a pasta do Soulbrandt: sem legendas nos filmes. Rode "Traducao PT-BR.exe" > Legendas.')
+            return
+        if not sb.mods_supported(prog):
+            print('AVISO: legendas dos filmes so com o Soulbrandt 0.2 ou mais novo.')
+            return
+        if sb.game_running():
+            print('AVISO: o Soulbrandt esta aberto: sem legendas nos filmes. Feche-o e reinstale ou rode "legendas".')
+            return
+        step('subs')
+        why = sb.install_subs(prog, game, os.path.abspath(mod_out))
+        if why is None and os.path.isdir(os.path.join(prog, 'movie_subs')):
+            sb.write_subs_cfg(prog)
+            print('Legendas dos filmes instaladas em %s' % prog)
+        elif why:
+            print('AVISO: legendas dos filmes nao instaladas: %s.' % why)
+    except (OSError, SystemExit, ValueError, KeyError) as x:
+        print('AVISO: legendas dos filmes nao instaladas (%s).' % (x,))
+
+
+def load_module(name):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(name, os.path.join(os.path.dirname(os.path.abspath(__file__)), name + '.py'))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('cmd', choices=['install', 'uninstall', 'status'])
@@ -367,6 +404,8 @@ def main():
     ap.add_argument('--out', help='install: copy --game here first and apply there (the original stays untouched)')
     ap.add_argument('--in-place', action='store_true', help='install: apply to --game itself (only for a copy)')
     ap.add_argument('--mod-out', help='install: write a Soulbrandt 0.2.0 mod folder here instead (the game is only read)')
+    ap.add_argument('--program', help='install --mod-out: the Soulbrandt folder, for the movie subtitles '
+                    '(default: DES_PROGRAM_DIR, else the mod manager\'s own settings)')
     ap.add_argument('--text', default=TEXT)
     ap.add_argument('--force', action='store_true', help='uninstall: overwrite files changed after the install')
     ap.add_argument('--fonts', choices=['original', 'hd', 'novas'], default='original',
@@ -375,6 +414,7 @@ def main():
     game = os.path.abspath(a.game)
     if a.cmd == 'install' and a.mod_out:
         install(find_usrdir(game), a.text, a.fonts, mod_out=a.mod_out)
+        movie_subtitles_for_manager(game, a.mod_out, a.program)
         return
     if a.cmd == 'install':
         if bool(a.out) == a.in_place:

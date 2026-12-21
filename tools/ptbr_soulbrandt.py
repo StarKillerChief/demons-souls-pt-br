@@ -221,6 +221,7 @@ def game_running():
 # the ptbr-game folder above is still used.
 MOD_NAME = 'Tradução PT-BR'
 MOD_NOTE = 'ptbr.json'          # a note (.json): the game does not count it as a game file
+INTRO_HASH = '09b3f685c620c92b'   # the opening movie's subtitle file (movie_subs/<hash>.subs)
 SUBS_CFG = 'ptbr-mod.txt'       # in movie_subs/: tells the subtitle stand-in which order-file line to follow
 
 
@@ -252,7 +253,17 @@ def mod_info(program):
     try:
         return json.load(open(os.path.join(mod_dir(program), MOD_NOTE), encoding='utf-8'))
     except (OSError, ValueError):
-        return None
+        pass
+    # a mod built by a mod manager before pack 0.1.5 has no note: read what its LEIA-ME says
+    try:
+        import re
+        t = open(os.path.join(mod_dir(program), 'LEIA-ME.txt'), encoding='utf-8-sig').read()
+        m = re.search(r'vers.o (\d+\.\d+\.\d+) \(fontes: (\w+)\)', t)
+        if m:
+            return {'pack': 'demons-souls-ptbr', 'version': m.group(1), 'fonts': m.group(2)}
+    except OSError:
+        pass
+    return None
 
 
 def mod_enabled(program):
@@ -334,18 +345,20 @@ def install_subs(program, game, mod=None):
     shim = os.path.join(HERE, 'movie_subs', DLL)
     cur = os.path.join(program, DLL)
     if not os.path.isfile(shim):
-        print('Legendas dos filmes: arquivo nao incluido neste pacote, seguindo sem elas.')
-        return
+        msg = 'arquivo nao incluido neste pacote'
+        print('Legendas dos filmes: %s, seguindo sem elas.' % msg)
+        return msg
     if not os.path.isfile(cur):
-        print('Legendas dos filmes: esta versao do Soulbrandt nao tem %s, seguindo sem elas.' % DLL)
-        return
+        msg = 'esta versao do Soulbrandt nao tem %s' % DLL
+        print('Legendas dos filmes: %s, seguindo sem elas.' % msg)
+        return msg
     official = os.path.join(program, ORIG) if is_ours(cur) else cur
     want, have = dll_exports(official), dll_exports(shim)
     if not want or not have or not want <= have:
         remove_subs(program)
         print('Legendas dos filmes: esta versao do Soulbrandt usa um %s diferente; seguindo sem legendas nos filmes '
               '(os filmes tocam normalmente).' % DLL)
-        return
+        return 'esta versao do Soulbrandt usa um %s diferente' % DLL
     mk = load(os.path.join(HERE, 'movie_subs', 'make_movie_subs.py'), 'make_movie_subs')
     out = os.path.join(program, 'movie_subs')
     shutil.rmtree(out, ignore_errors=True)
@@ -359,6 +372,127 @@ def install_subs(program, game, mod=None):
     old = os.path.join(program, OLD_ORIG)   # an earlier pack's copy of an earlier version's file
     if os.path.isfile(old):
         os.remove(old)
+    return None
+
+
+def _ver(text):
+    try:
+        return tuple(int(x) for x in str(text).strip().lstrip('v').split('-')[0].split('.')[:3])
+    except ValueError:
+        return None
+
+
+def ready_app_version(data):
+    """The version that built the game (setup/ready.txt, app=): it changes only when setup's rebuild has run."""
+    try:
+        for line in open(ready_path(data), encoding='utf-8-sig', errors='replace'):
+            if line.startswith('app='):
+                return _ver(line[4:])
+    except OSError:
+        pass
+    return None
+
+
+def newest_release_seen(data):
+    """The newest Soulbrandt release its own update check saw (setup/update/feed.json), or None."""
+    try:
+        feed = json.load(open(os.path.join(data, 'setup', 'update', 'feed.json'), encoding='utf-8-sig'))
+        vs = [v for v in (_ver(r.get('tag_name', '')) for r in feed.get('body', [])
+                          if not r.get('draft') and not r.get('prerelease')) if v]
+        return max(vs) if vs else None
+    except (OSError, ValueError, AttributeError, TypeError):
+        return None
+
+
+def health(program, data):
+    """Plain-words problems with the Soulbrandt itself that would make the translation (or its movie subtitles) end
+    up partial. Soulbrandt updates in two steps: the program files, then, at its own start screen, a rebuild of the
+    game for the new version. Either one left undone shows here."""
+    out = []
+    prog, built, newest = soulbrandt_version(program), ready_app_version(data), newest_release_seen(data)
+    fmt = lambda v: '.'.join(str(x) for x in v)
+    if prog and built and prog != built:
+        out.append('o Soulbrandt esta so meio atualizado: os arquivos do programa sao da versao %s, mas o jogo foi '
+                   'montado pela versao %s. Abra o Soulbrandt.exe e conclua a atualizacao (ele pede de novo na tela '
+                   'inicial dele, onde tem Play e Settings), feche, e so depois instale a traducao.' % (fmt(prog), fmt(built)))
+    if prog and newest and newest > prog:
+        out.append('ha uma versao mais nova do Soulbrandt (%s; esta e a %s). Atualize pelo botao "Update" dele antes '
+                   'de instalar a traducao: a atualizacao troca o avcodec-62.dll e desfaz as legendas dos filmes.'
+                   % (fmt(newest), fmt(prog)))
+    if not has_ready(data):
+        out.append('o Soulbrandt ainda nao terminou a preparacao do jogo (setup).')
+    return out
+
+
+def other_copies(program):
+    """Other Soulbrandt program folders this PC's own settings name (read only): the mod manager's program_dir and
+    DES_PROGRAM_DIR. Several copies are common after an update by hand."""
+    found = []
+    here = os.path.normcase(os.path.abspath(program))
+    cand = [os.environ.get('DES_PROGRAM_DIR')]
+    appdata = os.environ.get('APPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Roaming')
+    try:
+        for line in open(os.path.join(appdata, 'DemonsSoulsModManager', 'settings.txt'), encoding='utf-8-sig'):
+            if line.startswith('program_dir='):
+                cand.append(line[12:].strip())
+    except OSError:
+        pass
+    for c in cand:
+        if c and os.path.isfile(os.path.join(c, 'Soulbrandt.exe')) and os.path.normcase(os.path.abspath(c)) != here \
+                and c not in found:
+            found.append(c)
+    return found
+
+
+def subs_status(program):
+    """('ok' | 'missing' | 'stale', words). 'missing': our stand-in or its files are not there (the translation came
+    from a mod manager, which only builds the mod folder, or Soulbrandt put its own avcodec back). 'stale': installed,
+    but its record points at another mods folder than the one Soulbrandt reads now."""
+    if not is_ours(os.path.join(program, DLL)):
+        return 'missing', 'o arquivo %s e o do Soulbrandt (sem legendas)' % DLL
+    cfg = os.path.join(program, 'movie_subs', SUBS_CFG)
+    if not os.path.isdir(os.path.join(program, 'movie_subs')):
+        return 'missing', 'falta a pasta movie_subs'
+    if not os.path.isfile(os.path.join(program, 'movie_subs', '%s.subs' % INTRO_HASH)):
+        return 'missing', 'falta a legenda da abertura'
+    if mods_supported(program):
+        try:
+            lines = open(cfg, encoding='utf-8').read().splitlines()
+        except OSError:
+            return 'stale', 'falta o arquivo %s (as legendas nao sabem qual mod seguir)' % SUBS_CFG
+        want = os.path.join(mods_module().mods_folder(program), mods_module().ORDER_FILE)
+        if not lines or os.path.normcase(os.path.normpath(lines[0])) != os.path.normcase(os.path.normpath(want)):
+            return 'stale', 'as legendas seguem outra pasta de mods (%s)' % (lines[0] if lines else '?')
+    return 'ok', 'instaladas'
+
+
+def subs_only(program, source):
+    """Install the movie subtitles for a translation that is already a mod in the mods folder in use (the manager
+    route builds only the mod). Returns None on success, else why not."""
+    mod = mod_dir(program)
+    if not os.path.isdir(mod):
+        return 'a traducao ainda nao esta instalada como mod (%s)' % mod
+    why = install_subs(program, source, mod)
+    if why is None and os.path.isdir(os.path.join(program, 'movie_subs')):
+        write_subs_cfg(program)
+    return why
+
+
+def find_program_for_generator():
+    """The Soulbrandt folder for a run by a mod manager that does not pass it: DES_PROGRAM_DIR, else the manager's own
+    settings (program_dir=). Only read, never written."""
+    cands = [os.environ.get('DES_PROGRAM_DIR')]
+    appdata = os.environ.get('APPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Roaming')
+    try:
+        for line in open(os.path.join(appdata, 'DemonsSoulsModManager', 'settings.txt'), encoding='utf-8-sig'):
+            if line.startswith('program_dir='):
+                cands.append(line[12:].strip())
+    except OSError:
+        pass
+    for c in cands:
+        if c and os.path.isfile(os.path.join(c, 'Soulbrandt.exe')):
+            return os.path.abspath(c)
+    return None
 
 
 def remove_subs(program):
@@ -394,7 +528,7 @@ def ask_fonts(pack, usr):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('cmd', choices=['instalar', 'desinstalar', 'estado'])
+    ap.add_argument('cmd', choices=['instalar', 'desinstalar', 'estado', 'legendas'])
     ap.add_argument('--program', help='the folder with Soulbrandt.exe (default: the nearest one above this pack)')
     ap.add_argument('--data')
     ap.add_argument('--fontes', choices=['hd', 'original', 'novas'],
@@ -431,11 +565,28 @@ def main():
             print('Traducao:   ' + (state if info else 'nao instalada') + (' + pasta propria antiga' if on else ''))
         else:
             print('Traducao:   ' + ('instalada (pasta propria: %s)' % ov if on else 'nao instalada'))
-        print('Legendas:   ' + ('instaladas' if is_ours(os.path.join(program, DLL)) else 'nao instaladas'))
+        for w in health(program, data):
+            print('AVISO:      ' + w)
+        for c in other_copies(program):
+            print('Outra copia do Soulbrandt (o gerenciador de mods usa esta): ' + c)
+        st, why = subs_status(program)
+        print('Legendas:   ' + ('instaladas' if st == 'ok' else 'NAO instaladas (%s). Rode "legendas" para instalar.' % why))
         return
     if game_running():
         fail('feche o Soulbrandt e rode de novo.')
+    for w in health(program, data):
+        print('AVISO: ' + w)
+    for c in other_copies(program):
+        print('AVISO: ha outra copia do Soulbrandt em %s. A traducao esta sendo instalada em: %s' % (c, program))
     text = os.path.join(HERE, '..', 'text')
+    if a.cmd == 'legendas':
+        if not as_mod:
+            fail('as legendas separadas so existem para o Soulbrandt 0.2 ou mais novo (mod); use "instalar".')
+        why = subs_only(program, source)
+        if why:
+            fail('as legendas dos filmes nao foram instaladas: %s.' % why)
+        print('\nPronto! Legendas dos filmes instaladas (seguem o mod "%s": ligado = com legenda).' % MOD_NAME)
+        return
     if a.cmd == 'instalar' and as_mod:
         if not source or not os.path.isdir(source):
             fail('nao encontrei a pasta do jogo (%s).' % source)
@@ -446,11 +597,14 @@ def main():
             set_ready_game(data, source)
             remove_overlay(ov)
         pack.step('subs')
-        install_subs(program, source, mod_dir(program))
+        why = install_subs(program, source, mod_dir(program))
         if os.path.isdir(os.path.join(program, 'movie_subs')):
             write_subs_cfg(program)
         clear_cache(data)
         print('\nPronto! Abra o Soulbrandt normalmente. A traducao aparece em Mods como "%s".' % MOD_NAME)
+        if why:
+            print('ATENCAO: as legendas dos filmes NAO foram instaladas (%s). A traducao do jogo funciona; o filme da '
+                  'abertura toca sem legenda.' % why)
     elif a.cmd == 'instalar':
         if source and os.path.isdir(source):
             # a fresh folder every time, copied from the game as it is now (say, freshly extracted without another
@@ -476,9 +630,11 @@ def main():
             usr = pack.find_usrdir(ov)
             pack.install(usr, text, a.fontes or ask_fonts(pack, usr))
         pack.step('subs')
-        install_subs(program, ov)
+        why = install_subs(program, ov)
         clear_cache(data)
         print('\nPronto! Abra o Soulbrandt normalmente.')
+        if why:
+            print('ATENCAO: as legendas dos filmes NAO foram instaladas (%s).' % why)
     else:
         if on:
             if not source or not os.path.isdir(source):

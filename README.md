@@ -42,7 +42,7 @@
 > Esses textos ficam dentro do `Soulbrandt.exe`. A tradução só mexe nos arquivos do jogo, nunca no programa do Soulbrandt.
 
 > [!NOTE]
-> **v0.1.2 é uma versão de teste.** A tradução ainda está sendo revisada: espere algumas frases estranhas e termos que
+> **v0.1.5 é uma versão de teste.** A tradução ainda está sendo revisada: espere algumas frases estranhas e termos que
 > ainda vão mudar. Achou algo? [Abra uma issue](../../issues) com um print.
 
 ## O que é traduzido

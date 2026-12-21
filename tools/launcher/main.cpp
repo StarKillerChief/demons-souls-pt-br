@@ -110,6 +110,7 @@ struct App {
     // updates (check-update / update in the back end)
     bool upd_checked = false, upd_avail = false, after_update = false;
     std::wstring upd_version;
+    std::wstring pack_version = L"0.1.5";  // the pack's own version, from the backend's state (this is only the fallback)
     std::string upd_step;
     int upd_pct = 0;
     // art
@@ -630,7 +631,7 @@ static void draw_titlebar() {
 }
 
 static void draw_footer() {
-    text(L"v0.1.2 · Feito por Fábio (StarKillerChief)", 22, 532, 420, 14.5f, INK3);
+    text(L"v" + app.pack_version + L" · Feito por Fábio (StarKillerChief)", 22, 532, 420, 14.5f, INK3);
     if (app.upd_avail && app.modal == M_NONE &&
         (app.screen == S_HOME || app.screen == S_INSTALLED || app.screen == S_FONTCHANGE || app.screen == S_UNINSTALLED)) {
         std::wstring l = L"Nova versão disponível · Atualizar";
@@ -908,7 +909,7 @@ static void draw_installed() {
         text(k, x, yy, 80, 15, INK3);
         text(v, x + 66, yy, 270, 15.5f, INK);
     };
-    kv(SHEET_X + 14, y + 11, L"Versão", L"Tradução PT-BR v0.1.2");
+    kv(SHEET_X + 14, y + 11, L"Versão", L"Tradução PT-BR v" + app.pack_version);
     kv(SHEET_X + 14, y + 37, L"Destino", target_name());
     kv(SHEET_X + 344, y + 11, L"Fontes", font_label(installed_fonts()));
     kv(SHEET_X + 344, y + 37, L"Filmes", app.target_rpcs3 ? L"Sem legendas (só no Soulbrandt)"
@@ -994,8 +995,9 @@ static void draw_modal() {
         stroke(d, D2D1::ColorF(0x5a4f3e), 1, 4);
         text(L"Sobre", 198, 92, 400, 24, INK, DWRITE_FONT_WEIGHT_SEMI_BOLD);
         float y = 134;
+        const std::wstring about_version = L"Tradução PT-BR de Demon's Souls, versão " + app.pack_version + L".";
         const wchar_t *lines[] = {
-            L"Tradução PT-BR de Demon's Souls, versão 0.1.2.",
+            about_version.c_str(),
             L"Tradução e ferramentas: Fábio (StarKillerChief), com ajuda do Claude (IA da Anthropic).",
             L"Projeto sem fins lucrativos. Tudo é gerado no seu PC, a partir da sua própria cópia do jogo: "
             L"este programa não traz nenhum arquivo do jogo.",
@@ -1034,6 +1036,7 @@ static void paint(ULONGLONG now) {
 // ---------------------------------------------------------------------------------------------------------- logic
 static void apply_state(const JVal &st) {
     const JVal &sb = st["soulbrandt"];
+    if (!st["version"].str().empty()) app.pack_version = W(st["version"].str());
     app.sb_found = sb["found"].truthy();
     app.sb_prepared = sb["prepared"].truthy();
     app.sb_running = sb["running"].truthy();

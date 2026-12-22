@@ -101,6 +101,139 @@ def find_data(program):
     return usual
 
 
+# --- Finding the Soulbrandt folder ----------------------------------------------------------------------------
+# Order: DES_PROGRAM_DIR, the folder the player chose with "Escolher pasta" (saved), the folders around this pack, the
+# mod manager's program_dir, the folder next to the data folder setup-folder.txt names, a few usual places. Only
+# reads, never searches a disk: every place below is one fixed folder or one folder's direct children.
+PACK_ROOT = os.path.dirname(os.path.dirname(HERE))              # the PT-BR folder
+CHOICE_NAME = 'soulbrandt-folder.txt'
+
+
+def choice_file():
+    return os.environ.get('DES_PTBR_CHOICE_FILE') or os.path.join(PACK_ROOT, 'cache', CHOICE_NAME)
+
+
+def is_program(folder):
+    return bool(folder) and os.path.isfile(os.path.join(folder, 'Soulbrandt.exe'))
+
+
+def check_program(folder):
+    """(True, '') when `folder` holds Soulbrandt.exe, else (False, plain-words reason and what to do)."""
+    if not folder or not os.path.isdir(folder):
+        return False, 'Esta pasta não existe. Escolha a pasta onde está o Soulbrandt.exe.'
+    if is_program(folder):
+        return True, ''
+    kids = children_with_program(folder)
+    if kids:
+        return False, ('O Soulbrandt.exe não está direto nesta pasta, mas achei em "%s". Escolha essa pasta.'
+                       % os.path.basename(kids[0]))
+    if os.path.isdir(os.path.join(folder, 'PS3_GAME')) or os.path.isdir(os.path.join(folder, 'USRDIR')):
+        return False, ('Esta é a pasta do jogo (o Demon\'s Souls), não a do Soulbrandt. Escolha a pasta onde está o '
+                       'Soulbrandt.exe.')
+    if os.path.isfile(os.path.join(folder, 'rpcs3.exe')):
+        return False, ('Esta é a pasta do RPCS3. Para usar o RPCS3, clique em "Mudar" e escolha RPCS3; aqui escolha '
+                       'a pasta onde está o Soulbrandt.exe.')
+    return False, ('Não encontrei o Soulbrandt.exe nesta pasta. Escolha a pasta onde ele está (é a mesma onde fica '
+                   'o arquivo Soulbrandt.exe, ao lado de recomplauncher.json).')
+
+
+def children_with_program(folder, limit=60):
+    out = []
+    try:
+        for name in sorted(os.listdir(folder))[:400]:
+            c = os.path.join(folder, name)
+            if len(out) < limit and os.path.isdir(c) and is_program(c):
+                out.append(c)
+    except OSError:
+        pass
+    return out
+
+
+def saved_program():
+    try:
+        for line in open(choice_file(), encoding='utf-8-sig'):
+            if line.strip():
+                return line.strip()
+    except OSError:
+        pass
+    return None
+
+
+def save_program(folder):
+    p = choice_file()
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, 'w', encoding='utf-8', newline='') as f:
+        f.write(folder + '\n')
+
+
+def manager_program():
+    appdata = os.environ.get('APPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Roaming')
+    try:
+        for line in open(os.path.join(appdata, 'DemonsSoulsModManager', 'settings.txt'), encoding='utf-8-sig'):
+            if line.startswith('program_dir='):
+                return line[12:].strip()
+    except OSError:
+        pass
+    return None
+
+
+def program_candidates():
+    """[(folder, how)] in the order they are tried; only folders that hold Soulbrandt.exe."""
+    out = []
+
+    def add(folder, how):
+        if is_program(folder):
+            folder = os.path.abspath(folder)
+            if all(os.path.normcase(folder) != os.path.normcase(f) for f, _ in out):
+                out.append((folder, how))
+    add(os.environ.get('DES_PROGRAM_DIR'), 'DES_PROGRAM_DIR')
+    add(saved_program(), 'chosen')
+    chain = [PACK_ROOT]
+    cand = os.path.dirname(PACK_ROOT)
+    for _ in range(3):
+        chain.append(cand)
+        cand = os.path.dirname(cand)
+    for c in chain:
+        add(c, 'pack')
+    add(os.getcwd(), 'cwd')
+    add(manager_program(), 'manager')
+    near = []                                   # the pack's neighbours: its parent folders' direct children
+    for c in chain[1:]:
+        near += children_with_program(c)
+    data_parents = []
+    for base in (os.environ.get('DES_SETUP_DATA'), chosen_folder(shared_folder())):
+        if base:
+            data_parents.append(os.path.dirname(os.path.normpath(base)))
+    for c in data_parents:
+        add(c, 'data-neighbour')
+        near += children_with_program(c)
+    for c in sorted(near, key=lambda f: -os.path.getmtime(os.path.join(f, 'Soulbrandt.exe'))):
+        add(c, 'neighbour')
+    home = os.path.expanduser('~')
+    local = os.environ.get('LOCALAPPDATA') or os.path.join(home, 'AppData', 'Local')
+    drive = (os.environ.get('SystemDrive') or 'C:') + os.sep
+    usual = [os.path.join(local, 'Programs', 'Soulbrandt'), os.path.join(local, 'Soulbrandt'), drive + 'Soulbrandt',
+             os.path.join(home, 'Soulbrandt'), os.path.join(home, 'Desktop', 'Soulbrandt'),
+             os.path.join(home, 'Downloads', 'Soulbrandt')]
+    for env in ('ProgramFiles', 'ProgramFiles(x86)'):
+        if os.environ.get(env):
+            usual.append(os.path.join(os.environ[env], 'Soulbrandt'))
+    for u in usual:
+        add(u, 'usual')
+    for u in (os.path.join(home, 'Desktop'), os.path.join(home, 'Downloads'), drive + 'Soulbrandt'):
+        for c in children_with_program(u):
+            if os.path.basename(c).lower().startswith('soulbrandt'):
+                add(c, 'usual')
+    return out
+
+
+def locate_program():
+    """The Soulbrandt folder to use (first candidate), or None."""
+    c = program_candidates()
+    return c[0][0] if c else None
+
+
+
 def ready_path(data):
     return os.path.join(data, 'setup', 'ready.txt')
 
@@ -537,15 +670,7 @@ def main():
     if a.program:
         program = os.path.abspath(a.program)
     else:
-        # PT-BR/pack/tools is HERE. Windows' "Extract all" adds a folder named after the zip
-        # (Soulbrandt/PT-BR-Soulbrandt/PT-BR), so look a few folders up for the program.
-        program = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-        cand = program
-        for _ in range(3):
-            if os.path.isfile(os.path.join(cand, 'Soulbrandt.exe')):
-                program = cand
-                break
-            cand = os.path.dirname(cand)
+        program = locate_program() or os.path.dirname(PACK_ROOT)
     if not os.path.isfile(os.path.join(program, 'Soulbrandt.exe')):
         fail('nao encontrei o Soulbrandt.exe perto de %s. Coloque a pasta PT-BR dentro da pasta onde esta o '
              'Soulbrandt.exe e rode de novo.' % program)

@@ -1,4 +1,4 @@
-﻿TRADUÇÃO PT-BR DE DEMON'S SOULS — v0.1.5 (versão de teste)
+﻿TRADUÇÃO PT-BR DE DEMON'S SOULS — v0.1.6 (versão de teste)
 Feita por Fábio (StarKillerChief), com ajuda do Claude (IA da Anthropic). Sem fins lucrativos e sem
 vínculo com os donos do jogo nem com o autor do Soulbrandt.
 
@@ -7,7 +7,19 @@ grandes (VOCÊ MORREU, DEMÔNIO DESTRUÍDO e os outros) e as telas de carregamen
 Funciona no Soulbrandt (recomendado; testado na versão 0.2.2) e no RPCS3. Versão americana do jogo
 (BLUS30443).
 
-NOVO NA v0.1.5: o tradutor avisa com clareza quando as legendas dos filmes não foram instaladas (e por
+NOVO NA v0.1.6:
+- Escolher a pasta do Soulbrandt: se o tradutor não achar o Soulbrandt sozinho (ou se você tem mais de
+  uma cópia), clique em "Escolher a pasta do Soulbrandt..." e aponte a pasta onde está o Soulbrandt.exe,
+  como no RPCS3. O tradutor confere a pasta e explica o que está errado, se for o caso. Também dá para
+  trocar depois, em "Mudar".
+- Ele agora procura em mais lugares: ao lado da pasta PT-BR, a cópia que o gerenciador de mods usa e
+  as pastas de sempre (Downloads, Desktop, C:\Soulbrandt).
+- As legendas dos vídeos também entram quando a tradução é instalada pelo gerenciador de mods.
+- Corrigido: nas portas (por exemplo na Torre de Latria) o aviso ao se aproximar dizia "Aberto"; agora
+  diz "Abrir".
+- Avisos mais claros quando o Soulbrandt está desatualizado ou só meio atualizado.
+
+NA v0.1.5: o tradutor avisa com clareza quando as legendas dos filmes não foram instaladas (e por
 quê), diz se o seu Soulbrandt está desatualizado ou só meio atualizado, e instalar a tradução pelo
 gerenciador de mods agora também instala as legendas da abertura.
 

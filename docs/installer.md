@@ -111,3 +111,21 @@ be third-party work and a version of the game's fonts). `--fonts hd` now means:
 3. `gen_ptbr_glyphs.py` then adds the accented letters at that scale (S = 4), from the enlarged font's own marks.
 
 About 15 s for both fonts; a whole HD install about 40 s. Movie subtitles read the 4x atlas (make_movie_subs).
+
+## Choosing the Soulbrandt folder (pack 0.1.6, 2026-12-21)
+A tester's install did not find his Soulbrandt folder and offered no way to point at it. Now:
+- `ptbr_soulbrandt.program_candidates()` lists, in order, every folder that holds `Soulbrandt.exe` from: `DES_PROGRAM_DIR`;
+  the folder the player chose (saved in `<PT-BR>/cache/soulbrandt-folder.txt`, override `DES_PTBR_CHOICE_FILE`); the PT-BR
+  folder, its three parents and the current folder; the mod manager's `program_dir=` (read only); the direct children of
+  the PT-BR folder's parents and of the folder next to the data folder `setup-folder.txt` names (a Soulbrandt unzipped
+  beside its `DemonsSoulsRecomp`); usual places (`%LOCALAPPDATA%\Programs\Soulbrandt`, `C:\Soulbrandt`, Desktop, Downloads,
+  Program Files). Never a recursive disk search. `locate_program()` takes the first.
+- `check_program(folder)` explains in PT-BR what is wrong: missing folder, no `Soulbrandt.exe` (and where one is, when it is
+  in a direct child), the game folder (`PS3_GAME`), the RPCS3 folder.
+- Launcher: "Escolher a pasta do Soulbrandt..." on the not-found screen, the error screens and the "Mudar" screen (also
+  when one was found: "Usar outra pasta do Soulbrandt..."). It opens the standard Windows folder dialog
+  (`IFileOpenDialog`, `FOS_PICKFOLDERS`), then runs `launcher_backend.py set-program --folder X`, which validates and saves.
+- Tests never open a dialog: `DES_PTBR_PICK_FOLDER` answers instead (a path = chosen, empty = cancelled);
+  `--selftest FILE --test-pick` makes the launcher choose once on start and log each state it gets (window starts
+  minimised). `tests/test_program_finder.py` covers the finder, the messages and `set-program`.
+- Text: door prompt `menu/30_event_text` id 10010400 was "Aberto" (participle) for English "Open"; now "Abrir".

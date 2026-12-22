@@ -60,13 +60,8 @@ class Fail(Exception):
 
 # ----------------------------------------------------------------------------- finding things
 def find_program():
-    """Soulbrandt.exe: the folder above the PT-BR folder (or a few above, after Windows' 'Extract all')."""
-    cand = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))      # PT-BR/pack/tools -> the folder above PT-BR
-    for _ in range(3):
-        if os.path.isfile(os.path.join(cand, 'Soulbrandt.exe')):
-            return cand
-        cand = os.path.dirname(cand)
-    return None
+    """Soulbrandt.exe's folder: the one the player chose, else the places ptbr_soulbrandt.program_candidates tries."""
+    return sb.locate_program()
 
 
 def usrdir_of(folder):
@@ -229,7 +224,7 @@ def cmd_state(a):
     extra = []
     if prog:
         data = sb.find_data(prog)
-        s = {'found': True, 'program': prog, 'prepared': sb.has_ready(data), 'running': sb.game_running()}
+        s = {'found': True, 'program': prog, 'how': sb.program_candidates()[0][1], 'prepared': sb.has_ready(data), 'running': sb.game_running()}
         if s['prepared']:
             try:
                 game = sb.find_game(data)
@@ -242,7 +237,7 @@ def cmd_state(a):
                 mod = sb.mod_info(prog) if sb.mods_supported(prog) else None
                 if mod:      # Soulbrandt 0.2+: the translation is a mod in its mods folder (pack 0.1.4 and later)
                     s.update({'installed': True, 'fonts': mod.get('fonts', 'original'),
-                              'version': mod.get('version', '0.1.5'), 'as_mod': True,
+                              'version': mod.get('version', pack.VERSION), 'as_mod': True,
                               'mod_on': sb.mod_enabled(prog)})
                 else:
                     s.update(installed_info(usrdir_of(ov)) if on else {'installed': False})
@@ -287,6 +282,17 @@ def check_not_soulbrandt_game(folder):
         raise Fail('soulbrandt_folder', 'Esta é a pasta do jogo que o Soulbrandt usa. Para jogar no Soulbrandt, '
                                         'clique em "Mudar" e escolha o Soulbrandt: a tradução fica numa pasta '
                                         'própria e esta pasta não é alterada.')
+
+
+def cmd_set_program(a):
+    """The player's "Escolher pasta": check the folder and, when it holds Soulbrandt.exe, remember it."""
+    ok, why = sb.check_program(os.path.abspath(a.folder) if a.folder else '')
+    if not ok:
+        raise Fail('bad_program', why)
+    folder = os.path.abspath(a.folder)
+    sb.save_program(folder)
+    log('Pasta do Soulbrandt escolhida: ' + folder)
+    emit(step='done', program=folder)
 
 
 def cmd_validate(a):
@@ -556,17 +562,18 @@ def cmd_art(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('cmd', choices=['state', 'validate', 'install', 'uninstall', 'art', 'check-update', 'update'])
+    ap.add_argument('cmd', choices=['state', 'set-program', 'validate', 'install', 'uninstall', 'art', 'check-update', 'update'])
     ap.add_argument('--target', choices=['soulbrandt', 'rpcs3'], default='soulbrandt')
     ap.add_argument('--fonts', choices=['original', 'hd', 'novas'], default='original')
     ap.add_argument('--game')
+    ap.add_argument('--folder')
     ap.add_argument('--out')
     ap.add_argument('--translated', action='store_true')
     a = ap.parse_args()
     if a.target == 'rpcs3' and a.cmd in ('install', 'uninstall') and not a.game:
         ap.error('--game is needed for rpcs3')
     try:
-        {'state': cmd_state, 'validate': cmd_validate, 'install': cmd_install, 'uninstall': cmd_uninstall,
+        {'state': cmd_state, 'set-program': cmd_set_program, 'validate': cmd_validate, 'install': cmd_install, 'uninstall': cmd_uninstall,
          'art': cmd_art, 'check-update': cmd_check_update, 'update': cmd_update}[a.cmd](a)
     except Fail as f:
         log('ERRO (%s): %s' % (f.code, f.message))

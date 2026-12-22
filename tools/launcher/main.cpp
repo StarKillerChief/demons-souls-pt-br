@@ -89,6 +89,8 @@ struct App {
     // what the back end found
     bool sb_found = false, sb_prepared = false, sb_running = false, sb_installed = false, sb_subs = false;
     std::wstring sb_program, sb_game, sb_fonts;
+    bool selftest_pick = false;               // --test-pick: choose the folder from DES_PTBR_PICK_FOLDER once, no dialog
+    std::wstring selftest_file;               // --selftest FILE: one line per state the back end reports
     std::wstring rp_game;                     // chosen / detected RPCS3 game folder
     bool rp_installed = false;
     std::wstring rp_fonts;
@@ -110,7 +112,7 @@ struct App {
     // updates (check-update / update in the back end)
     bool upd_checked = false, upd_avail = false, after_update = false;
     std::wstring upd_version;
-    std::wstring pack_version = L"0.1.5";  // the pack's own version, from the backend's state (this is only the fallback)
+    std::wstring pack_version = L"0.1.6";  // the pack's own version, from the backend's state (this is only the fallback)
     std::string upd_step;
     int upd_pct = 0;
     // art
@@ -129,7 +131,7 @@ struct App {
 #define WM_APP_EXIT (WM_APP + 2)
 
 struct Job { int kind; };                     // posted with lines: wParam = kind, lParam = new std::string*
-enum JobKind { J_STATE = 1, J_ART, J_INSTALL, J_UNINSTALL, J_VALIDATE, J_CHECKUPD, J_UPDATE };
+enum JobKind { J_STATE = 1, J_ART, J_INSTALL, J_UNINSTALL, J_VALIDATE, J_CHECKUPD, J_UPDATE, J_SETPROG };
 
 static void run_backend(int kind, const std::wstring &args) {
     std::wstring py = path(L"python\\python.exe"), be = path(L"pack\\tools\\launcher_backend.py");
@@ -440,7 +442,7 @@ enum Ids {
     ID_MIN = 1, ID_CLOSE, ID_CHANGE, ID_FONT_ORIG, ID_FONT_NEW, ID_INSTALL, ID_GITHUB, ID_ABOUT,
     ID_T_SB, ID_T_RP, ID_T_CONTINUE, ID_BACK, ID_BROWSE, ID_RP_CONTINUE,
     ID_OPEN, ID_REINSTALL, ID_CHANGEFONT, ID_UNINSTALL, ID_M_CANCEL, ID_M_OK, ID_M_CLOSE,
-    ID_RETRY, ID_LOG, ID_INSTALL_AGAIN, ID_EXIT, ID_APPLY, ID_CHOOSE_RP, ID_M_REINSTALL, ID_UPDATE
+    ID_RETRY, ID_LOG, ID_INSTALL_AGAIN, ID_EXIT, ID_APPLY, ID_CHOOSE_RP, ID_M_REINSTALL, ID_UPDATE, ID_PICK_SB
 };
 
 static bool focused(int id) { return app.kb_focus && app.focus == id; }
@@ -749,6 +751,8 @@ static void draw_targets() {
     radio_card(ID_T_SB, D2D1::RectF(SHEET_X, y, SHEET_X + w, y + 92), !app.target_pick_rpcs3, L"Soulbrandt", sb);
     radio_card(ID_T_RP, D2D1::RectF(SHEET_X + w + 10, y, SHEET_X + SHEET_W, y + 92), app.target_pick_rpcs3,
                L"RPCS3 (emulador de PS3)", L"Textos e imagens traduzidos. As legendas dos filmes só no Soulbrandt.");
+    link(ID_PICK_SB, SHEET_X, y + 106, app.sb_found ? L"Usar outra pasta do Soulbrandt..." : L"Escolher a pasta do Soulbrandt...", 16);
+    if (app.sb_found) text(L"Em uso: " + app.sb_program, SHEET_X, y + 134, SHEET_W, 14, INK3);
     float by = 475;
     bool en = app.target_pick_rpcs3 || (app.sb_found && app.sb_prepared);
     button(ID_T_CONTINUE, D2D1::RectF(SHEET_X, by, SHEET_X + 160, by + 42), L"Continuar", PRIMARY, I_NONE, en);
@@ -951,17 +955,21 @@ static void draw_error() {
     button(ID_RETRY, D2D1::RectF(SHEET_X, by, SHEET_X + 190, by + 44), L"Tentar de novo", PRIMARY, I_REFRESH);
     if (app.err_code == L"not_prepared" || app.err_code == L"no_soulbrandt")
         button(ID_CHOOSE_RP, D2D1::RectF(SHEET_X + 202, by, SHEET_X + 432, by + 44), L"Usar o RPCS3", SECONDARY);
+    if (app.err_code == L"not_prepared" || app.err_code == L"no_soulbrandt" || app.err_code == L"bad_program")
+        link(ID_PICK_SB, SHEET_X, by + 62, L"Escolher a pasta do Soulbrandt...", 16);
     else if (app.err_code == L"failed" || app.err_code == L"crash" || app.err_code == L"uninstall")
         link(ID_LOG, SHEET_X + 214, by + 11, L"Abrir o registro", 16);
 }
 
 static void draw_notfound() {
     sheet_title(L"Não encontrei o jogo", L"");
-    text(L"Coloque a pasta PT-BR dentro da pasta do Soulbrandt (ao lado do Soulbrandt.exe), "
-         L"ou escolha a pasta do Demon's Souls no RPCS3.", SHEET_X, 276, SHEET_W, 17, INK2);
-    float by = 360;
-    button(ID_CHOOSE_RP, D2D1::RectF(SHEET_X, by, SHEET_X + 250, by + 44), L"Escolher pasta no RPCS3", PRIMARY, I_FOLDER);
-    button(ID_RETRY, D2D1::RectF(SHEET_X + 262, by, SHEET_X + 452, by + 44), L"Procurar de novo", SECONDARY, I_REFRESH);
+    float h = text(L"Não achei o Soulbrandt sozinho. Clique em \"Escolher a pasta do Soulbrandt\" e aponte a pasta onde "
+                   L"está o arquivo Soulbrandt.exe. Se você joga no RPCS3, escolha a pasta do Demon's Souls nele.",
+                   SHEET_X, 276, SHEET_W, 17, INK2);
+    float by = std::max(360.f, 276 + h + 28);
+    button(ID_PICK_SB, D2D1::RectF(SHEET_X, by, SHEET_X + 350, by + 44), L"Escolher a pasta do Soulbrandt...", PRIMARY, I_FOLDER);
+    button(ID_CHOOSE_RP, D2D1::RectF(SHEET_X + 362, by, SHEET_X + 612, by + 44), L"Escolher pasta no RPCS3", SECONDARY, I_FOLDER);
+    link(ID_RETRY, SHEET_X, by + 62, L"Procurar de novo", 16);
 }
 
 static void draw_modal() {
@@ -1034,6 +1042,13 @@ static void paint(ULONGLONG now) {
 }
 
 // ---------------------------------------------------------------------------------------------------------- logic
+static void action(int id);
+static void refresh_state();
+static void selftest_log(const std::string &l) {
+    if (app.selftest_file.empty()) return;
+    FILE *f = _wfopen(app.selftest_file.c_str(), L"ab");
+    if (f) { fputs(l.c_str(), f); fputc('\n', f); fclose(f); }
+}
 static void apply_state(const JVal &st) {
     const JVal &sb = st["soulbrandt"];
     if (!st["version"].str().empty()) app.pack_version = W(st["version"].str());
@@ -1082,6 +1097,9 @@ static void apply_state(const JVal &st) {
         app.font = target_installed() ? installed_font_or_original() : L"original";
     }
     app.done_fresh = false;
+    selftest_log("screen=" + std::to_string((int)app.screen) + " found=" + std::to_string(app.sb_found) +
+                 " prepared=" + std::to_string(app.sb_prepared) + " program=" + U8(app.sb_program));
+    if (app.selftest_pick && !app.sb_found) { app.selftest_pick = false; action(ID_PICK_SB); return; }
     start_art();
     if (app.after_update) {                       // reopened by an update: rebuild the translation with the new tools
         app.after_update = false;
@@ -1147,6 +1165,18 @@ static void on_line(int kind, const std::string &l) {
         else { app.upd_step = st; if (st == "download") app.upd_pct = (int)v["pct"].num(); }
         return;
     }
+    if (kind == J_SETPROG) {
+        if (st == "done") refresh_state();
+        else if (st == "error") {
+            app.err_code = L"bad_program";
+            app.err_title = L"Essa pasta não serve";
+            app.err_msg = W(v["message"].str());
+            app.screen = S_ERROR;
+            app.focus = 0;
+            selftest_log("screen=" + std::to_string((int)app.screen) + " error=bad_program msg=" + v["message"].str());
+        }
+        return;
+    }
     if (kind == J_VALIDATE) {
         if (st == "done") {
             app.rp_check = 1;
@@ -1209,13 +1239,21 @@ static void on_exit(int kind, DWORD code) {
     }
 }
 
-static bool pick_folder(std::wstring &out) {
+// title: the dialog's heading. DES_PTBR_PICK_FOLDER (tests only) answers instead of opening the dialog:
+// a path is "chosen", an empty value is "cancelled".
+static bool pick_folder(std::wstring &out, const wchar_t *title) {
+    wchar_t inj[1024];
+    SetLastError(0);
+    if (GetEnvironmentVariableW(L"DES_PTBR_PICK_FOLDER", inj, 1024) > 0 || GetLastError() != ERROR_ENVVAR_NOT_FOUND) {
+        out = inj;
+        return !out.empty();
+    }
     Com<IFileOpenDialog> d;
     if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&d)))) return false;
     DWORD o = 0;
     d->GetOptions(&o);
     d->SetOptions(o | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
-    d->SetTitle(L"Pasta do Demon's Souls (BLUS30443) no RPCS3");
+    d->SetTitle(title);
     if (FAILED(d->Show(app.hwnd))) return false;
     Com<IShellItem> it;
     if (FAILED(d->GetResult(&it))) return false;
@@ -1264,9 +1302,14 @@ static void action(int id) {
         app.focus = 0;
         break;
     case ID_CHOOSE_RP: app.screen = S_RPCS3; app.focus = 0; break;
+    case ID_PICK_SB: {
+        std::wstring p;
+        if (pick_folder(p, L"Pasta do Soulbrandt (onde está o Soulbrandt.exe)")) run_backend(J_SETPROG, L"set-program --folder " + q(p));
+        break;
+    }
     case ID_BROWSE: {
         std::wstring p;
-        if (pick_folder(p)) { app.rp_game = p; app.rp_check = 2; run_backend(J_VALIDATE, L"validate --game " + q(p)); }
+        if (pick_folder(p, L"Pasta do Demon's Souls (BLUS30443) no RPCS3")) { app.rp_game = p; app.rp_check = 2; run_backend(J_VALIDATE, L"validate --game " + q(p)); }
         break;
     }
     case ID_RP_CONTINUE:
@@ -1525,6 +1568,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         else if (a == L"--art" && i + 1 < argc) art = argv[++i];
         else if (a == L"--hero" && i + 1 < argc) hero = _wtoi(argv[++i]);
         else if (a == L"--after-update") app.after_update = true;
+        else if (a == L"--selftest" && i + 1 < argc) app.selftest_file = argv[++i];
+        else if (a == L"--test-pick") app.selftest_pick = true;
     }
     if (!snap.empty()) {
         g_artdir = art;
@@ -1587,7 +1632,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     DwmSetWindowAttribute(app.hwnd, 33, &corner, sizeof(corner));
     BOOL dark = TRUE;
     DwmSetWindowAttribute(app.hwnd, 20, &dark, sizeof(dark));
-    ShowWindow(app.hwnd, show);
+    ShowWindow(app.hwnd, app.selftest_file.empty() ? show : SW_SHOWMINNOACTIVE);
     UpdateWindow(app.hwnd);
     SetTimer(app.hwnd, 1, 33, nullptr);
     refresh_state();

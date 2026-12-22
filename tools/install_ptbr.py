@@ -42,7 +42,7 @@ TARGETS = ([('font/%s/%s.%s.dcx' % (LANG, f, e)) for f in FONTS for e in ('ccm',
            + ['menu/menu.drb'])                                 # HUD layout (a plain file: the game opens it as is)
 
 
-VERSION = '0.1.6'
+VERSION = '0.1.7'
 
 
 def step(key, **info):

@@ -27,7 +27,7 @@
 },
 {
 "id": 11000,
-"pt": "Selecione a quantidade de itens a descartar."
+"pt": "Selecione a quantidade de itens a deixar."
 },
 {
 "id": 11002,
@@ -35,7 +35,7 @@
 },
 {
 "id": 11003,
-"pt": "Descartar item?"
+"pt": "Deixar item?"
 },
 {
 "id": 12010,
@@ -151,7 +151,7 @@
 },
 {
 "id": 23000,
-"pt": "Descartar todo o item selecionado?"
+"pt": "Deixar todo o item selecionado?"
 },
 {
 "id": 23001,
@@ -167,7 +167,7 @@
 },
 {
 "id": 23005,
-"pt": "Descartar item?"
+"pt": "Deixar item?"
 },
 {
 "id": 23006,

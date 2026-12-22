@@ -7,7 +7,7 @@
 "entries": [
 {
 "id": 10001,
-"pt": "Veja, use e descarte os itens que você carrega."
+"pt": "Veja, use e deixe os itens que você carrega."
 },
 {
 "id": 10002,
@@ -43,7 +43,7 @@
 },
 {
 "id": 11004,
-"pt": "Descarte os itens selecionados."
+"pt": "Deixe os itens selecionados no chão."
 },
 {
 "id": 11005,
@@ -179,7 +179,7 @@
 },
 {
 "id": 23005,
-"pt": "Descarte os itens selecionados."
+"pt": "Deixe os itens selecionados no chão."
 },
 {
 "id": 23006,

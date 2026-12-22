@@ -1,4 +1,4 @@
-﻿TRADUÇÃO PT-BR DE DEMON'S SOULS — v0.1.6 (versão de teste)
+﻿TRADUÇÃO PT-BR DE DEMON'S SOULS — v0.1.7 (versão de teste)
 Feita por Fábio (StarKillerChief), com ajuda do Claude (IA da Anthropic). Sem fins lucrativos e sem
 vínculo com os donos do jogo nem com o autor do Soulbrandt.
 
@@ -7,7 +7,13 @@ grandes (VOCÊ MORREU, DEMÔNIO DESTRUÍDO e os outros) e as telas de carregamen
 Funciona no Soulbrandt (recomendado; testado na versão 0.2.2) e no RPCS3. Versão americana do jogo
 (BLUS30443).
 
-NOVO NA v0.1.6:
+NOVO NA v0.1.7:
+- "Descartar" (largar um item no chão) agora é "Deixar", em todos os menus e avisos.
+- Menu de Gestos: as descrições dos controles agora cabem na caixa ("Golpe frontal à direita/à esquerda").
+- Aviso de peso: "Peso demais: ficaria sobrecarregado." agora cabe na caixa.
+- Espreitador das Chamas (antes "de Chamas") em todos os lugares.
+
+NA v0.1.6:
 - Escolher a pasta do Soulbrandt: se o tradutor não achar o Soulbrandt sozinho (ou se você tem mais de
   uma cópia), clique em "Escolher a pasta do Soulbrandt..." e aponte a pasta onde está o Soulbrandt.exe,
   como no RPCS3. O tradutor confere a pasta e explica o que está errado, se for o caso. Também dá para

@@ -35,7 +35,7 @@
 },
 {
 "id": 1010,
-"pt": "Descartar"
+"pt": "Deixar"
 },
 {
 "id": 1011,
@@ -291,7 +291,7 @@
 },
 {
 "id": 8001,
-"pt": "Não é possível carregar; você ficaria sobrecarregado."
+"pt": "Peso demais: ficaria sobrecarregado."
 },
 {
 "id": 8002,
@@ -395,11 +395,11 @@
 },
 {
 "id": 8525,
-"pt": "Golpear à frente, à direita"
+"pt": "Golpe frontal à direita"
 },
 {
 "id": 8526,
-"pt": "Golpear à frente, à esquerda"
+"pt": "Golpe frontal à esquerda"
 },
 {
 "id": 8527,

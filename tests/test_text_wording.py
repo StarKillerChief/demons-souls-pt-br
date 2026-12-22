@@ -44,6 +44,15 @@ class Wording(unittest.TestCase):
             self.assertIn('Espreitador das Chamas', s if 'Arquipedra do Demônio' not in s else s)
             self.assertNotIn('de Chamas', s)
 
+    def test_leechmonger_is_sanguessuga(self):
+        for rel, i in [('item/18_npc_names.json', 5090), ('item/20_goods_desc.json', 24),
+                       ('item/24_goods_lore.json', 24), ('item/29_magic_lore.json', 1006),
+                       ('item/29_magic_lore.json', 2006), ('menu/30_event_text.json', 40050200),
+                       ('menu/90_menu_taglist.json', 200502)]:
+            s = pt(rel, i)
+            self.assertIn('Sanguessuga', s, (rel, i))
+            self.assertNotIn('Sanguessugueiro', s, (rel, i))
+
 
 if __name__ == '__main__':
     unittest.main()

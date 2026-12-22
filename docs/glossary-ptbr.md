@@ -30,7 +30,7 @@ Date: 2026-11-06. Rule (project rule): official PS5 remake PT-BR terms are the r
 | Stonefang Tunnel | Túnel de Stonefang | ours |
 | Prison of Hope | Prisão da Esperança | ours |
 | Tower Knight / Penetrator / Armor Spider / Flamelurker | Cavaleiro da Torre / Penetrador / Aranha Blindada / Espreitador das Chamas | ours |
-| Fool's Idol / Maneater / Old Monk / Old Hero / Storm King / Adjudicator / Leechmonger / Dirty Colossus / False King | Ídolo do Tolo / Devorador de Homens / Velho Monge / Velho Herói / Rei da Tempestade / Juiz / Sanguessugueiro / Colosso Imundo / Falso Rei | ours |
+| Fool's Idol / Maneater / Old Monk / Old Hero / Storm King / Adjudicator / Leechmonger / Dirty Colossus / False King | Ídolo do Tolo / Devorador de Homens / Velho Monge / Velho Herói / Rei da Tempestade / Juiz / Sanguessuga / Colosso Imundo / Falso Rei | ours |
 | Dragon God / Maiden in Black | Deus-Dragão / Dama de Preto | Project owner, from the PS5 game (he wrote "Dama de Petro"; read as a dictation slip, to confirm) |
 | Monumental | Monumental | ours |
 | Stamina / HP / MP | Vigor / PV / PM | ours |
@@ -60,4 +60,4 @@ Names marked PS5 were read by the project owner from the PS5 game's own PT-BR me
 | Graverobber Blige | Blige o Ladrão de Covas | pattern |
 | Plague (the status effect) | Peste ("praga" kept only where the English says vermin or pests) | PS5 |
 
-Pending (2026-12-22): Leechmonger. The owner rejected 'Sanguessugueiro' and 'Rei Sanguessuga'. A PT-BR trophy list for the PS5 remake appears to keep the English name 'Leechmonger' (not confirmed from in-game text). Unchanged until the owner decides. Entries: item/18 5090, item/20 24, item/24 24, item/29 1006 and 2006, menu/30 40050200, menu/90 200502.
+Decided (2026-12-22): Leechmonger = Sanguessuga (the owner checked the PS5 remake's PT-BR trophy list, which uses it; official term). 'Sanguessugueiro' and 'Rei Sanguessuga' were rejected.

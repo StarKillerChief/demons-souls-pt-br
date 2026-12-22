@@ -12,6 +12,7 @@ NOVO NA v0.1.7:
 - Menu de Gestos: as descrições dos controles agora cabem na caixa ("Golpe frontal à direita/à esquerda").
 - Aviso de peso: "Peso demais: ficaria sobrecarregado." agora cabe na caixa.
 - Espreitador das Chamas (antes "de Chamas") em todos os lugares.
+- Sanguessuga (antes "Sanguessugueiro"), como nos troféus do PS5.
 
 NA v0.1.6:
 - Escolher a pasta do Soulbrandt: se o tradutor não achar o Soulbrandt sozinho (ou se você tem mais de

@@ -1,4 +1,4 @@
-﻿TRADUÇÃO PT-BR DE DEMON'S SOULS — v0.1.7 (versão de teste)
+﻿TRADUÇÃO PT-BR DE DEMON'S SOULS — v0.1.8 (versão de teste)
 Feita por Fábio (StarKillerChief), com ajuda do Claude (IA da Anthropic). Sem fins lucrativos e sem
 vínculo com os donos do jogo nem com o autor do Soulbrandt.
 
@@ -6,6 +6,10 @@ O que fica em português: menus, itens, magias, diálogos, legendas dos vídeos,
 grandes (VOCÊ MORREU, DEMÔNIO DESTRUÍDO e os outros) e as telas de carregamento.
 Funciona no Soulbrandt (recomendado; testado na versão 0.2.2) e no RPCS3. Versão americana do jogo
 (BLUS30443).
+
+NOVO NA v0.1.8:
+- A tradução é montada cerca de três vezes mais rápido no seu PC, com o mesmo resultado.
+- Avisos sobre as legendas dos filmes mais claros quando ela é instalada por um gerenciador de mods.
 
 NOVO NA v0.1.7:
 - "Descartar" (largar um item no chão) agora é "Deixar", em todos os menus e avisos.

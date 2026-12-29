@@ -32,6 +32,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gen_ptbr_glyphs as g  # noqa: E402
+import workers  # noqa: E402
 
 FONT = os.path.join(HERE, 'fonts', 'EBGaramond.ttf')
 SIZE = 1024            # texture side
@@ -431,40 +432,46 @@ def make(img, en, pt):
     return pic, region, notes
 
 
+def one(job):
+    """One screen, written to out_dir. Returns (key, done, what to say)."""
+    key, src_dir, out_dir, preview = job
+    en, pt = SCREENS[key]
+    path = os.path.join(src_dir, key + '.tpf')
+    if not os.path.exists(path):
+        return key, False, '  %s.tpf not found, skipped' % key
+    data = bytearray(open(path, 'rb').read())
+    ents = g.tpf_entries(bytes(data))
+    if len(ents) != 1 or (ents[0]['w'], ents[0]['h'], ents[0]['fmt']) != (SIZE, SIZE, 0) \
+            or ents[0]['size'] != sum(n for _, _, n in levels()):
+        return key, False, '  %s.tpf is not the usual loading screen (another mod?), left as it is' % key
+    e = ents[0]
+    tex = bytes(data[e['off']:e['off'] + e['size']])
+    img = decode(tex)
+    try:
+        new, region, notes = make(img, en, pt)
+    except ValueError as ex:
+        return key, False, '  %s: %s, left as it is' % (key, ex)
+    data[e['off']:e['off'] + e['size']] = write_texture(tex, new, region)
+    open(os.path.join(out_dir, key + '.tpf'), 'wb').write(bytes(data))
+    said = '     %s %s' % (key, pt)
+    if preview:
+        new.crop((0, 0, SIZE, PIC_H)).save(os.path.join(preview, key + '_ptbr.png'))
+        said += '\n  %s %s' % (key, notes[0])
+    return key, True, said
+
+
 def run(src_dir, out_dir, preview=None, only=None):
     os.makedirs(out_dir, exist_ok=True)
     done = 0
-    for key, (en, pt) in SCREENS.items():
-        if only and key not in only:
+    keys = [k for k in SCREENS if not only or k in only]
+    for key, ok, said in workers.ordered(one, [(k, src_dir, out_dir, preview) for k in keys]):
+        print(said, flush=True)
+        if not ok:
             continue
-        path = os.path.join(src_dir, key + '.tpf')
-        if not os.path.exists(path):
-            print('  %s.tpf not found, skipped' % key)
-            continue
-        data = bytearray(open(path, 'rb').read())
-        ents = g.tpf_entries(bytes(data))
-        if len(ents) != 1 or (ents[0]['w'], ents[0]['h'], ents[0]['fmt']) != (SIZE, SIZE, 0) \
-                or ents[0]['size'] != sum(n for _, _, n in levels()):
-            print('  %s.tpf is not the usual loading screen (another mod?), left as it is' % key)
-            continue
-        e = ents[0]
-        tex = bytes(data[e['off']:e['off'] + e['size']])
-        img = decode(tex)
-        try:
-            new, region, notes = make(img, en, pt)
-        except ValueError as ex:
-            print('  %s: %s, left as it is' % (key, ex))
-            continue
-        data[e['off']:e['off'] + e['size']] = write_texture(tex, new, region)
-        open(os.path.join(out_dir, key + '.tpf'), 'wb').write(bytes(data))
         done += 1
-        print('     %s %s' % (key, pt), flush=True)
         if os.environ.get('PTBR_PROGRESS'):
             print('@@' + json.dumps(dict(step='loading', n=done, total=len(SCREENS), screen=key), ensure_ascii=False),
                   flush=True)
-        if preview:
-            new.crop((0, 0, SIZE, PIC_H)).save(os.path.join(preview, key + '_ptbr.png'))
-            print('  %s %s' % (key, notes[0]))
     return done
 
 

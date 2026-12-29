@@ -23,6 +23,7 @@ from PIL import Image, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gen_ptbr_glyphs as g  # noqa: E402
+import workers  # noqa: E402
 
 K = 4
 FONTS = ('dsfont24', 'talkfont24')
@@ -63,26 +64,41 @@ def upscale(im, smooth, edge=EDGE):
 EMPTY_BLOCK = bytes(8) + g.EMPTY_COLOR
 
 
+def encode_rows(job):
+    """The DXT5 blocks of some whole rows of blocks. job: (width, alpha bytes, grey bytes) of exactly those rows."""
+    w, ab, gb = job
+    out, seen = [], {}                       # the same block comes back often (plain insides of letters)
+    for top in range(0, len(ab), 4 * w):
+        if not any(ab[top:top + 4 * w]):
+            out.append(EMPTY_BLOCK * (w // 4))
+            continue
+        for x in range(top, top + w, 4):
+            vals = ab[x:x + 4] + ab[x + w:x + w + 4] + ab[x + 2 * w:x + 2 * w + 4] + ab[x + 3 * w:x + 3 * w + 4]
+            if not any(vals):
+                out.append(EMPTY_BLOCK)
+                continue
+            lums = gb[x:x + 4] + gb[x + w:x + w + 4] + gb[x + 2 * w:x + 2 * w + 4] + gb[x + 3 * w:x + 3 * w + 4]
+            key = vals + lums
+            blk = seen.get(key)
+            if blk is None:
+                v, l = list(vals), list(lums)
+                blk = seen[key] = bytes(g.encode_alpha_block(v) + g.encode_color_block(l, v))
+            out.append(blk)
+    return b''.join(out)
+
+
 def encode_level(alpha, grey):
     """DXT5 blocks with the font encoder of gen_ptbr_glyphs (grey body from black to its brightest grey; a generic
-    BC1 encoder speckled talkfont24's bright core). Empty blocks are written directly, which keeps this quick."""
+    BC1 encoder speckled talkfont24's bright core). Empty blocks are written directly, which keeps this quick; a
+    large level is shared among the processor's cores."""
     w, h = alpha.size
+    if w < 4:                                # the last two levels (always square): one block, its edge repeated
+        spread = [min(j, w - 1) * w + min(i, w - 1) for j in range(4) for i in range(4)]
+        return encode_rows((4, bytes(alpha.tobytes()[o] for o in spread), bytes(grey.tobytes()[o] for o in spread)))
     ab, gb = alpha.tobytes(), grey.tobytes()
-    out = bytearray()
-    for by in range(0, max(h, 4), 4):
-        for bx in range(0, max(w, 4), 4):
-            vals, lums = [], []
-            for j in range(4):
-                y = min(by + j, h - 1)
-                for i in range(4):
-                    o = y * w + min(bx + i, w - 1)
-                    vals.append(ab[o])
-                    lums.append(gb[o])
-            if not any(vals):
-                out += EMPTY_BLOCK
-            else:
-                out += g.encode_alpha_block(vals) + g.encode_color_block(lums, vals)
-    return out
+    size = w * (64 if h >= 512 else h)       # rows per piece: a multiple of 4
+    jobs = [(w, ab[o:o + size], gb[o:o + size]) for o in range(0, len(ab), size)]
+    return b''.join(workers.ordered(encode_rows, jobs) if len(jobs) > 1 else map(encode_rows, jobs))
 
 
 def encode_chain(alpha, grey):
@@ -95,6 +111,20 @@ def encode_chain(alpha, grey):
             return bytes(out)
         w //= 2
         alpha, grey = alpha.resize((w, w), Image.BOX), grey.resize((w, w), Image.BOX)
+
+
+def decode_rows(job):
+    """The alpha and grey bytes of some whole rows of blocks. job: (width, height, their DXT5 bytes)."""
+    w, h, tex = job
+    return b''.join(bytes(r) for r in g.decode_alpha(tex, w, h)), b''.join(bytes(r) for r in g.decode_lum(tex, w, h))
+
+
+def decode_planes(tex, w):
+    """Both planes of a square texture's first level, as pictures, shared among the processor's cores."""
+    band = 64
+    size = w * band                          # one byte per pixel
+    parts = list(workers.ordered(decode_rows, [(w, band, tex[o:o + size]) for o in range(0, w * w, size)]))
+    return tuple(Image.frombytes('L', (w, w), b''.join(p[i] for p in parts)) for i in (0, 1))
 
 
 def rebuild_tpf(d, index, w, h, data):

@@ -42,7 +42,7 @@ TARGETS = ([('font/%s/%s.%s.dcx' % (LANG, f, e)) for f in FONTS for e in ('ccm',
            + ['menu/menu.drb'])                                 # HUD layout (a plain file: the game opens it as is)
 
 
-VERSION = '0.1.7'
+VERSION = '0.1.8'
 
 
 def step(key, **info):
@@ -370,13 +370,13 @@ def movie_subtitles_for_manager(game, mod_out, program=None):
         sb = load_module('ptbr_soulbrandt')
         prog = os.path.abspath(program) if program else sb.find_program_for_generator()
         if not prog or not os.path.isfile(os.path.join(prog, 'Soulbrandt.exe')):
-            print('AVISO: nao achei a pasta do Soulbrandt: sem legendas nos filmes. Rode "Traducao PT-BR.exe" > Legendas.')
+            print('AVISO: não achei o Soulbrandt.exe, então as legendas dos filmes ainda não entraram.')
             return
         if not sb.mods_supported(prog):
-            print('AVISO: legendas dos filmes so com o Soulbrandt 0.2 ou mais novo.')
+            print('AVISO: as legendas dos filmes só funcionam no Soulbrandt 0.2 ou mais novo.')
             return
         if sb.game_running():
-            print('AVISO: o Soulbrandt esta aberto: sem legendas nos filmes. Feche-o e reinstale ou rode "legendas".')
+            print('AVISO: o Soulbrandt está aberto, então as legendas dos filmes ainda não entraram.')
             return
         step('subs')
         why = sb.install_subs(prog, game, os.path.abspath(mod_out))
@@ -384,9 +384,9 @@ def movie_subtitles_for_manager(game, mod_out, program=None):
             sb.write_subs_cfg(prog)
             print('Legendas dos filmes instaladas em %s' % prog)
         elif why:
-            print('AVISO: legendas dos filmes nao instaladas: %s.' % why)
+            print('AVISO: as legendas dos filmes não foram instaladas: %s.' % why)
     except (OSError, SystemExit, ValueError, KeyError) as x:
-        print('AVISO: legendas dos filmes nao instaladas (%s).' % (x,))
+        print('AVISO: as legendas dos filmes não foram instaladas (%s).' % (x,))
 
 
 def load_module(name):

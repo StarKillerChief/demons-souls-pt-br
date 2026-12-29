@@ -97,8 +97,7 @@ def run(font_dir, preview=None):
         if T != K * ccm.tw:
             raise SystemExit('%s: needs the HD atlas (%d), found %d' % (font, K * ccm.tw, T))
         tex = d[ent['off']:ent['off'] + ent['size']]
-        alpha = to_img(g.decode_alpha(tex, T, T), T)
-        grey = to_img(g.decode_lum(tex, T, T), T)
+        alpha, grey = hd.decode_planes(tex, T)
         ccm.tw = ccm.th = T                       # rects in HD pixels; the header keeps the game size (build copies it)
         gl_H = ccm.glyph(ccm.index(ord('H')))
         x0, y0, x1, y1 = gl_H['rect']
